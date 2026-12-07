@@ -116,7 +116,7 @@ function StudentLeaveRequests({ schoolId }: { schoolId: number }) {
   const students = useAsync(async () => (await studentsApi.filter({ school: schoolId })).data ?? [], [schoolId]);
   const [status, setStatus] = useState('Pending');
   const [classId, setClassId] = useState('');
-  const [mine, setMine] = useState(true);
+  const [mine, setMine] = useState(false);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -132,8 +132,40 @@ function StudentLeaveRequests({ schoolId }: { schoolId: number }) {
   }, [schoolId, status, from, to]);
 
   const byId = useMemo(() => new Map((students.data ?? []).map((s) => [s.id, s])), [students.data]);
-  const myClassIds = useMemo(() => new Set(classrooms.rows.filter((c) => myTeacherId && c.class_teacher === myTeacherId).map((c) => c.id)), [classrooms.rows, myTeacherId]);
-  const classOf = (r: StudentLeave) => classrooms.find(byId.get(r.student)?.classroom ?? null);
+const myClassIds = useMemo(
+  () =>
+    new Set(
+      classrooms.rows
+        .filter(
+          (c) =>
+            myTeacherId &&
+            Number(c.class_teacher) === Number(myTeacherId)
+        )
+        .map((c) => c.id)
+    ),
+  [classrooms.rows, myTeacherId]
+);
+  const classOf = (r: StudentLeave) => {
+  const student = byId.get(r.student);
+
+  if (!student) return null;
+
+  // First, find classroom using student's classroom ID.
+  if (student.classroom) {
+    const classroom = classrooms.find(Number(student.classroom));
+    if (classroom) return classroom;
+  }
+
+  // Fallback: find classroom using academic details.
+  return (
+    classrooms.rows.find(
+      (c) =>
+        c.standard === student.standard &&
+        c.division === student.division &&
+        c.academic_year === student.academic_year
+    ) ?? null
+  );
+};
   const rows = useMemo(
     () =>
       (list.data ?? [])

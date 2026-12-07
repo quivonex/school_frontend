@@ -32,7 +32,7 @@ export interface SchoolEvent {
 
 export const classroomsApi = {
   /** All classrooms of a school (every year). */
-  all: (school: number) => listOrEmpty<Classroom>('school_class/retrieve_all_classroom/', { school_id: school }),
+  all: (_school: number) => listOrEmpty<Classroom>('school_class/retrieve_all_classroom/',{}),
   /** Django lookups, e.g. {school: 1, academic_year: '2025-2026'}; server pagination. */
   filter: (filters: Filters, params?: PageParams) => api.post<Classroom[]>('school_class/classroom_filter/', { filters }, { params }),
   get: async (id: number) => first<Classroom>((await api.post<Classroom[]>('school_class/retrieve_classroom/', { id })).data),
