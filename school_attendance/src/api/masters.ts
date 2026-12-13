@@ -6,6 +6,23 @@
 import { api } from './client';
 import { listOrEmpty } from './lists';
 
+export interface PincodeLocation {
+  id: number;
+  pincode: string;
+  office_name: string | null;
+  locality: string | null;
+  office_type: string | null;
+  country: string;
+  state_id: number | null;
+  state_name: string | null;
+  district_id: number | null;
+  district_name: string | null;
+  taluka_id: number | null;
+  taluka_name: string | null;
+  latitude: string | null;
+  longitude: string | null;
+}
+
 export interface State {
   id: number;
   state_code: string;
@@ -45,6 +62,9 @@ export interface SchoolMaster {
 export type SchoolMasterKind = 'cast' | 'religion' | 'category';
 
 export const mastersApi = {
+  lookupPincode: async (pincode: string, signal?: AbortSignal) =>
+    (await api.post<PincodeLocation[]>('state/pincode/', { pincode }, { signal })).data ?? [],
+
   // ---- geography (lists include inactive rows; "Active" lists exclude them)
   states: () => listOrEmpty<State>('state/state_retrieveAll/'),
   activeStates: () => listOrEmpty<State>('state/state_retrieveAll_Active/'),

@@ -9,7 +9,8 @@ import { useForm } from '@/components/form/useForm';
 import { useAuth } from '@/auth/useAuth';
 import { useSchool } from '@/school/SchoolContext';
 import { useAsync } from '@/hooks/useAsync';
-import { useGeography } from '@/hooks/useGeography';
+import { mastersApi, type PincodeLocation } from '@/api/masters';
+import { errorMessage } from '@/api/errors';
 import { useTrusts } from '@/hooks/useTrusts';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { ForbiddenPage } from '@/pages/errors/ForbiddenPage';
@@ -28,14 +29,18 @@ export function SchoolFormPage() {
   if (!allowed) return <ForbiddenPage />;
   if (existing.loading) return <PageLoader />;
   if (existing.error) return <ErrorState message={existing.error} onRetry={existing.reload} />;
-  return <SchoolForm school={existing.data} />;
+  return <SchoolForm key={id ?? 'new'} school={existing.data} />;
 }
 
 function SchoolForm({ school }: { school: School | null }) {
   const navigate = useNavigate();
   const toast = useToast();
   const { reloadSchools } = useSchool();
-  const geo = useGeography(true);
+  const [locations, setLocations] = useState<PincodeLocation[]>([]);
+  const [lookupPin, setLookupPin] = useState('');
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupError, setLookupError] = useState('');
+  const [retry, setRetry] = useState(0);
   const trusts = useTrusts();
   const [files, setFiles] = useState<{ school_logo: File | null; grant_certificate: File | null }>({ school_logo: null, grant_certificate: null });
 
@@ -43,10 +48,15 @@ function SchoolForm({ school }: { school: School | null }) {
     initialValues: schoolToValues(school),
     rules: rulesFrom(SCHOOL_FIELDS),
     onSubmit: async (values) => {
+      if (lookupPin !== values.pin_code || lookupLoading || !locations.some((loc) => String(loc.id) === values.location_id)) {
+        throw new Error('Select a valid locality for the entered PIN code.');
+      }
+      const payload = { ...values };
+      for (const field of ['country', 'state_name', 'district_name', 'taluka_name']) delete payload[field];
       const upload = { school_logo: files.school_logo ?? undefined, grant_certificate: files.grant_certificate ?? undefined };
       const saved = school
-        ? await schoolsApi.updateSchool({ ...values, id: school.id, ...upload }) // empty values clear optional fields
-        : await schoolsApi.createSchool({ ...compact(values), ...upload });
+        ? await schoolsApi.updateSchool({ ...payload, id: school.id, ...upload }) // empty values clear optional fields
+        : await schoolsApi.createSchool({ ...compact(payload), ...upload });
       reloadSchools();
       toast.success(school ? 'School updated' : 'School created', saved?.school_name);
       navigate(`/platform/schools/${saved?.id ?? school?.id ?? ''}`, { replace: true });
@@ -54,7 +64,56 @@ function SchoolForm({ school }: { school: School | null }) {
   });
   const { values, setValue } = form;
 
-  // Fill dropdown options; a change of state / district clears the dependent choice.
+  const applyLocation = (loc: PincodeLocation | undefined) => {
+    setValue('location_id', loc ? String(loc.id) : '');
+    setValue('country', loc?.country ?? '');
+    setValue('state_name', loc?.state_name ?? '');
+    setValue('district_name', loc?.district_name ?? '');
+    setValue('taluka_name', loc?.taluka_name ?? '');
+    setValue('latitude', loc?.latitude ?? '');
+    setValue('longitude', loc?.longitude ?? '');
+  };
+
+  // Cancel superseded requests and preserve exact GPS coordinates when loading an existing school.
+  useEffect(() => {
+    const pin = values.pin_code ?? '';
+    const controller = new AbortController();
+    setLocations([]);
+    setLookupPin('');
+    setLookupError('');
+    if (!/^[1-9]\d{5}$/.test(pin)) {
+      setLookupLoading(false);
+      return () => controller.abort();
+    }
+    setLookupLoading(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const rows = await mastersApi.lookupPincode(pin, controller.signal);
+        if (controller.signal.aborted) return;
+        setLocations(rows);
+        setLookupPin(pin);
+        const existing = rows.find((loc) => String(loc.id) === values.location_id);
+        if (existing) {
+          setValue('country', existing.country ?? '');
+          setValue('state_name', existing.state_name ?? '');
+          setValue('district_name', existing.district_name ?? '');
+          setValue('taluka_name', existing.taluka_name ?? '');
+        } else {
+          applyLocation(rows.length === 1 ? rows[0] : undefined);
+        }
+        if (!rows.length) setLookupError('No localities found for this PIN code.');
+      } catch (error) {
+        if (!controller.signal.aborted) setLookupError(errorMessage(error));
+      } finally {
+        if (!controller.signal.aborted) setLookupLoading(false);
+      }
+    }, 250);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+    // Only a PIN change or explicit retry should trigger a fresh lookup.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [values.pin_code, retry]);
+
+  // Fill the trust and locality dropdowns.
   const sections = useMemo(
     () =>
       SCHOOL_SECTIONS.map((section) => ({
@@ -72,27 +131,35 @@ function SchoolForm({ school }: { school: School | null }) {
                   if (trust) setValue('trust_name', trust.name);
                 },
               };
-            case 'state':
-              return { ...field, loading: geo.loading, options: geo.stateOptions, onValueChange: () => {
-                  setValue('district', '');
-                  setValue('taluka', '');
-                },
-              };
-            case 'district':
+            case 'pin_code':
               return {
                 ...field,
-                disabled: !values.state,
-                options: geo.districtOptions(values.state),
-                onValueChange: () => setValue('taluka', ''),
+                hint: lookupLoading ? 'Looking up localities…' : lookupError || (lookupPin === values.pin_code && locations.length ? `${locations.length} localities found.` : 'Enter a six-digit PIN code.'),
+                onValueChange: (value) => {
+                  setValue('pin_code', value.replace(/[^0-9]/g, '').slice(0, 6));
+                  if (value !== values.pin_code) {
+                    setLocations([]);
+                    setLookupPin('');
+                    setLookupError('');
+                    applyLocation(undefined);
+                  }
+                },
               };
-            case 'taluka':
-              return { ...field, disabled: !values.district, options: geo.talukaOptions(values.district) };
+            case 'location_id':
+              return {
+                ...field,
+                loading: lookupLoading,
+                disabled: lookupLoading || lookupPin !== values.pin_code || !locations.length,
+                placeholder: 'Search and select locality',
+                options: locations.map((loc) => ({ value: String(loc.id), label: loc.locality || loc.office_name || String(loc.id), description: [loc.office_name, loc.taluka_name, loc.district_name].filter(Boolean).join(' · ') })),
+                onValueChange: (value) => applyLocation(locations.find((loc) => String(loc.id) === value)),
+              };
             default:
               return field;
           }
         }),
       })),
-    [geo, trusts.data, trusts.loading, values.state, values.district, setValue],
+    [trusts.data, trusts.loading, values.pin_code, lookupPin, lookupLoading, lookupError, locations, setValue],
   );
 
   // Show the server time "08:30:00" as "08:30" in the time inputs.
@@ -117,6 +184,7 @@ function SchoolForm({ school }: { school: School | null }) {
             <CardHeader title={section.title} />
             <CardBody>
               <EntityFields fields={section.fields} values={values} errors={form.errors} setValue={setValue} />
+              {section.title === 'Location' && lookupError && <div className="mt-3"><Alert tone="danger">{lookupError}</Alert><Button variant="outline" onClick={() => setRetry((n) => n + 1)}>Retry PIN lookup</Button></div>}
             </CardBody>
           </Card>
         ))}
@@ -148,7 +216,7 @@ function SchoolForm({ school }: { school: School | null }) {
           <Button variant="outline" onClick={() => navigate(-1)} disabled={form.submitting}>
             Cancel
           </Button>
-          <Button type="submit" loading={form.submitting} leftIcon={<Save className="h-4 w-4" />}>
+          <Button type="submit" disabled={lookupLoading || lookupPin !== values.pin_code || !locations.some((loc) => String(loc.id) === values.location_id)} loading={form.submitting} leftIcon={<Save className="h-4 w-4" />}>
             {school ? 'Save changes' : 'Create school'}
           </Button>
         </div>

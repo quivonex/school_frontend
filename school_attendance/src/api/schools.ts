@@ -46,6 +46,13 @@ export interface School {
   contact_number: string;
   address: string | null;
   pin_code: string;
+  location_id?: number | null;
+  location?: number | null;
+  locality?: string | null;
+  country?: string | null;
+  state_name?: string | null;
+  district_name?: string | null;
+  taluka_name?: string | null;
   grant_certificate: string | null;
   grant_certificate_url?: string | null;
   trust_description: string | null;

@@ -69,19 +69,21 @@ export const SCHOOL_SECTIONS: Array<{ title: string; fields: FieldDef[] }> = [
   {
     title: 'Location',
     fields: [
-      { name: 'state', label: 'State', type: 'combobox', placeholder: 'Select state' },
-      { name: 'district', label: 'District', type: 'combobox', placeholder: 'Select state first' },
-      { name: 'taluka', label: 'Taluka', type: 'combobox', placeholder: 'Select district first' },
       {
         name: 'pin_code',
         label: 'PIN code',
         required: true,
         maxLength: 6,
         inputMode: 'numeric',
-        validators: [pattern(/^\d{6}$/, 'Pin code must be exactly 6 digits.')],
+        validators: [pattern(/^[1-9]\d{5}$/, 'Enter a valid 6-digit PIN code.')],
       },
-      { name: 'latitude', label: 'Latitude', inputMode: 'decimal', validators: [decimal], hint: 'e.g. 18.5204' },
-      { name: 'longitude', label: 'Longitude', inputMode: 'decimal', validators: [decimal], hint: 'e.g. 73.8567' },
+      { name: 'location_id', label: 'Locality', type: 'combobox', required: true, placeholder: 'Enter PIN code first' },
+      { name: 'country', label: 'Country', disabled: true },
+      { name: 'state_name', label: 'State', disabled: true },
+      { name: 'district_name', label: 'District', disabled: true },
+      { name: 'taluka_name', label: 'Taluka', disabled: true },
+      { name: 'latitude', label: 'Latitude', inputMode: 'decimal', validators: [decimal], hint: 'Verify the exact school GPS position; postal coordinates are approximate.' },
+      { name: 'longitude', label: 'Longitude', inputMode: 'decimal', validators: [decimal], hint: 'Editable for exact school GPS position.' },
       { name: 'allowed_area', label: 'Allowed area', inputMode: 'numeric', validators: [wholeNumber], hint: 'Numeric code used for attendance location' },
       { name: 'address', label: 'Address', type: 'textarea' },
     ],
@@ -99,6 +101,6 @@ export const SCHOOL_SECTIONS: Array<{ title: string; fields: FieldDef[] }> = [
 export const SCHOOL_FIELDS: FieldDef[] = SCHOOL_SECTIONS.flatMap((s) => s.fields);
 
 export function schoolToValues(school: School | null): Record<string, string> {
-  if (!school) return { school_type: 'Other', is_active: 'true' };
-  return Object.fromEntries(SCHOOL_FIELDS.map((f) => [f.name, str(school[f.name as keyof School])]));
+  if (!school) return { school_type: 'Other', is_active: 'true', location_id: '' };
+  return { ...Object.fromEntries(SCHOOL_FIELDS.map((f) => [f.name, str(school[f.name as keyof School])])), location_id: str(school.location_id ?? school.location) };
 }
