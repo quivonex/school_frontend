@@ -22,6 +22,8 @@ const ANY_USER = new Set([
 /** accounts app endpoints for ADMIN and SUPERADMIN (IsSuperAdminOrSchoolAdmin). */
 const ADMINS = new Set([
   'auth/register/',
+  'auth/accounts/',
+  'auth/accounts/summary/',
   'auth/password/admin-reset/',
   'auth/audit-logs/',
   'auth/data-deletion/requests/',
@@ -38,7 +40,7 @@ export function canCall(role: Role | null | undefined, url: string): boolean {
   if (role === 'SUPERADMIN') return true;
   const key = clean(url);
   if (ANY_USER.has(key)) return true;
-  if (ADMINS.has(key)) return role === 'ADMIN';
+  if (ADMINS.has(key) || /^auth\/accounts\/\d+\/(status\/)?$/.test(key)) return role === 'ADMIN';
   return ACCESS_POLICY[key]?.includes(role) ?? false;
 }
 

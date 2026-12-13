@@ -237,10 +237,10 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       {
         key: 'create-user',
-        label: 'Create login',
+        label: 'Login account management',
         path: '/users/create',
         icon: UserPlus,
-        description: 'Create login accounts.',
+        description: 'Manage login accounts and credentials.',
         batch: 2,
         roles: ADMIN_ROLES,
         anyOf: ['auth/register/'],

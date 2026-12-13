@@ -40,7 +40,7 @@ const DistrictsPage = lazyNamed(() => import('@/pages/masters/GeographyPages'), 
 const StatesPage = lazyNamed(() => import('@/pages/masters/GeographyPages'), 'StatesPage');
 const TalukasPage = lazyNamed(() => import('@/pages/masters/GeographyPages'), 'TalukasPage');
 const SchoolMastersPage = lazyNamed(() => import('@/pages/masters/SchoolMastersPage'), 'SchoolMastersPage');
-const CreateLoginPage = lazyNamed(() => import('@/pages/users/CreateLoginPage'), 'CreateLoginPage');
+const LoginAccountManagementPage = lazyNamed(() => import('@/pages/users/LoginAccountManagementPage'), 'LoginAccountManagementPage');
 const PasswordResetPage = lazyNamed(() => import('@/pages/users/PasswordResetPage'), 'PasswordResetPage');
 const RoleAccessPage = lazyNamed(() => import('@/pages/users/RoleAccessPage'), 'RoleAccessPage');
 const StudentsPage = lazyNamed(() => import('@/pages/students/StudentsPage'), 'StudentsPage');
@@ -136,7 +136,7 @@ const SCREENS: Record<string, ReactNode> = {
   castes: <SchoolMastersPage kind="cast" />,
   religions: <SchoolMastersPage kind="religion" />,
   categories: <SchoolMastersPage kind="category" />,
-  'create-user': <CreateLoginPage />,
+  'create-user': <LoginAccountManagementPage />,
   'password-reset': <PasswordResetPage />,
   'role-access': <RoleAccessPage />,
   students: <StudentsPage />,

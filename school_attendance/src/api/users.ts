@@ -70,7 +70,25 @@ export function profileName(profile: ProfileSummary): string {
   return profile.full_name?.trim() || parts.join(' ').trim() || profile.name || `#${profile.id}`;
 }
 
+export interface AccountSummary {
+  total_accounts: number;
+  active_accounts: number;
+  inactive_accounts: number;
+  without_login: number;
+}
+export interface AccountList {
+  accounts: User[];
+  count: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
 export const usersApi = {
+  accounts: (params: { search?: string; role?: string; status?: string; page?: number; page_size?: number }, signal?: AbortSignal) =>
+    api.get<AccountList>('auth/accounts/', { params, signal }),
+  summary: (signal?: AbortSignal) => api.get<AccountSummary>('auth/accounts/summary/', { signal }),
+  updateAccount: (id: number, payload: { username: string; email: string | null }) => api.patch<User>('auth/accounts/' + id + '/', payload),
+  setAccountStatus: (id: number, is_active: boolean) => api.patch<User>('auth/accounts/' + id + '/status/', { is_active }),
   register: (payload: RegisterPayload) => api.post<{ user: User }>('auth/register/', payload),
   /** user_id or username + new_password. Admins: only teachers / students / staff / drivers of their school. */
   adminResetPassword: (payload: { username?: string; user_id?: number; new_password: string }) =>
