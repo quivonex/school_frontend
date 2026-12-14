@@ -62,6 +62,8 @@ export interface SchoolMaster {
 export type SchoolMasterKind = 'cast' | 'religion' | 'category';
 
 export const mastersApi = {
+  createLocation: async (payload: { pincode: string; locality: string; state_id: string; district_name: string; taluka_name: string }) =>
+    (await api.post<PincodeLocation>('state/location/create/', payload)).data,
   lookupPincode: async (pincode: string, signal?: AbortSignal, query = '') =>
     (await api.post<PincodeLocation[]>('state/pincode/', { pincode, ...(query ? { query } : {}) }, { signal })).data ?? [],
 

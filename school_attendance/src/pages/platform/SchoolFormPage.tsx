@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { Input } from '@/components/ui/Input';
-import { Save } from 'lucide-react';
+import { MapPin, Plus, Save } from 'lucide-react';
 import { schoolsApi, type School } from '@/api/schools';
 import { compact } from '@/api/lists';
 import { Alert, Button, Card, CardBody, CardHeader, ErrorState, FileInput, FormField, PageHeader, PageLoader, useToast } from '@/components/ui';
@@ -15,6 +15,7 @@ import { errorMessage } from '@/api/errors';
 import { useTrusts } from '@/hooks/useTrusts';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { ForbiddenPage } from '@/pages/errors/ForbiddenPage';
+import { ManualLocationDialog, SchoolMapDialog } from './SchoolLocationDialogs';
 import { SCHOOL_FIELDS, SCHOOL_SECTIONS, schoolToValues } from './schoolFields';
 
 /** Create (super admin) or edit (super admin, or the school's own admin) a school. Multipart for files. */
@@ -35,6 +36,11 @@ export function SchoolFormPage() {
 
 function SchoolForm({ school }: { school: School | null }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const [manualOpen, setManualOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const closeManual = useCallback(() => setManualOpen(false), []);
+  const closeMap = useCallback(() => setMapOpen(false), []);
   const toast = useToast();
   const { reloadSchools } = useSchool();
   const [locations, setLocations] = useState<PincodeLocation[]>([]);
@@ -107,7 +113,9 @@ function SchoolForm({ school }: { school: School | null }) {
           setValue('district_name', existing.district_name ?? '');
           setValue('taluka_name', existing.taluka_name ?? '');
         } else {
-          applyLocation(pin.length === 6 && rows.length === 1 ? rows[0] : undefined);
+          const single = pin.length === 6 && rows.length === 1 ? rows[0] : undefined;
+          applyLocation(single);
+          if (single && localityOpenRequest > 0) setMapOpen(true);
         }
         if (!rows.length && pin.length === 6) setLookupError('No localities found for this PIN code.');
       } catch (error) {
@@ -170,6 +178,7 @@ function SchoolForm({ school }: { school: School | null }) {
                     setValue('pin_code', loc.pincode);
                     setLocalityQuery('');
                     applyLocation(loc);
+                    setMapOpen(true);
                   } else {
                     applyLocation(undefined);
                   }
@@ -212,6 +221,12 @@ function SchoolForm({ school }: { school: School | null }) {
                 </div>
               )}
               <EntityFields fields={section.fields.filter((field) => field.name !== 'pin_code')} values={values} errors={form.errors} setValue={setValue} />
+              {section.title === 'Location' && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {user?.role === 'SUPERADMIN' && <Button variant="outline" leftIcon={<Plus className="h-4 w-4" />} onClick={() => setManualOpen(true)}>Add missing location</Button>}
+                  <Button variant="outline" leftIcon={<MapPin className="h-4 w-4" />} onClick={() => setMapOpen(true)}>Select exact location on map</Button>
+                </div>
+              )}
               {section.title === 'Location' && lookupError && <div className="mt-3"><Alert tone="danger">{lookupError}</Alert><Button variant="outline" onClick={() => setRetry((n) => n + 1)}>Retry PIN lookup</Button></div>}
             </CardBody>
           </Card>
@@ -249,6 +264,21 @@ function SchoolForm({ school }: { school: School | null }) {
           </Button>
         </div>
       </form>
+      {manualOpen && <ManualLocationDialog onClose={closeManual} initialPin={pinValue} initialLocality={localityQuery} initialState={values.state_name ?? ''} initialDistrict={values.district_name ?? ''} initialTaluka={values.taluka_name ?? ''} onSaved={(loc) => {
+        setValue('pin_code', loc.pincode);
+        setLocalityQuery('');
+        setResultQuery('');
+        setLookupError('');
+        applyLocation(loc);
+        setRetry((n) => n + 1);
+        setManualOpen(false);
+        setMapOpen(true);
+      }} />}
+      {mapOpen && <SchoolMapDialog onClose={closeMap} latitude={values.latitude ?? ''} longitude={values.longitude ?? ''} onSelect={(lat, lng) => {
+        setValue('latitude', lat);
+        setValue('longitude', lng);
+        setMapOpen(false);
+      }} />}
     </>
   );
 }
