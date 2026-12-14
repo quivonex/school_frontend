@@ -7,5 +7,5 @@ import { lazy, type ComponentType } from 'react';
  * The result has the exact type of the export, so its props are still checked.
  */
 export function lazyNamed<M, K extends keyof M>(loader: () => Promise<M>, name: K): M[K] {
-  return lazy(() => loader().then((module) => ({ default: module[name] as unknown as ComponentType<never> }))) as unknown as M[K];
+  return lazy(() => loader().then((module) => ({ default: module[name] as unknown as ComponentType }))) as unknown as M[K];
 }

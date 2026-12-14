@@ -71,7 +71,8 @@ export function refreshTokens(): Promise<boolean> {
   if (!refreshing) {
     const run = () => doRefresh();
     const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
-    refreshing = (locks ? locks.request('school-token-refresh', run) : run()).finally(() => {
+    // Await the lock result to flatten the callback promise in the DOM typings.
+    refreshing = (async () => (locks ? await locks.request('school-token-refresh', run) : await run()))().finally(() => {
       refreshing = null;
     });
   }

@@ -32,7 +32,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       <input
         ref={ref}
         aria-invalid={invalid || undefined}
-        className={cn(inputBase, inputState(invalid), 'h-9 px-3', leftIcon && 'pl-9', rightSlot && 'pr-10', className)}
+        className={cn(inputBase, inputState(invalid), 'h-9 px-3', Boolean(leftIcon) && 'pl-9', Boolean(rightSlot) && 'pr-10', className)}
         {...rest}
       />
       {rightSlot && <span className="absolute inset-y-0 right-0 flex items-center pr-1">{rightSlot}</span>}
