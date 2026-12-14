@@ -54,6 +54,8 @@ export interface FieldDef {
   onValueChange?: (value: string) => void;
   /** Optional remote search for combobox options. */
   onSearchChange?: (query: string) => void;
+  openRequest?: number;
+  autoOpen?: boolean;
 }
 
 /** A fixed field list, or one built from the current values (dependent dropdowns). */
@@ -150,6 +152,8 @@ export function EntityFields({ fields, values, errors, setValue, columns = 2, fi
               value={value}
               onChange={(v) => change(field, v)}
               onSearchChange={field.onSearchChange}
+              openRequest={field.openRequest}
+              autoOpen={field.autoOpen}
               options={(field.options ?? []) as ComboOption[]}
               placeholder={field.placeholder}
               disabled={field.disabled}

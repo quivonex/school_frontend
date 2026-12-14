@@ -15,6 +15,9 @@ interface ComboboxProps {
   value: string;
   onChange: (value: string) => void;
   onSearchChange?: (query: string) => void;
+  /** Open once per external request, without stealing focus from the typing field. */
+  openRequest?: number;
+  autoOpen?: boolean;
   placeholder?: string;
   disabled?: boolean;
   loading?: boolean;
@@ -37,6 +40,8 @@ export function Combobox({
   value,
   onChange,
   onSearchChange,
+  openRequest,
+  autoOpen,
   placeholder = 'Select...',
   disabled,
   loading,
@@ -52,6 +57,7 @@ export function Combobox({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
+  const handledOpenRequest = useRef(0);
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
@@ -71,6 +77,15 @@ export function Combobox({
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
   }, [open]);
+
+  useEffect(() => {
+    if (!openRequest || handledOpenRequest.current === openRequest || !autoOpen || disabled) return;
+    handledOpenRequest.current = openRequest;
+    setQuery('');
+    setActive(0);
+    setOpen(true);
+    // Leave focus in the PIN input so users can keep typing.
+  }, [openRequest, autoOpen, disabled]);
 
   const openList = () => {
     if (disabled) return;
@@ -140,7 +155,7 @@ export function Combobox({
         <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
       </button>
 
-      {open && (
+      {open && !disabled && (
         <div className="absolute z-50 mt-1 w-full min-w-[14rem] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
           <div className="flex items-center gap-2 border-b border-slate-100 px-3">
             <Search className="h-4 w-4 text-slate-400" />

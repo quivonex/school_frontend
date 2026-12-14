@@ -39,6 +39,7 @@ function SchoolForm({ school }: { school: School | null }) {
   const { reloadSchools } = useSchool();
   const [locations, setLocations] = useState<PincodeLocation[]>([]);
   const [lookupPin, setLookupPin] = useState('');
+  const [localityOpenRequest, setLocalityOpenRequest] = useState(0);
   const [localityQuery, setLocalityQuery] = useState('');
   const [resultQuery, setResultQuery] = useState('');
   const [lookupLoading, setLookupLoading] = useState(false);
@@ -123,6 +124,7 @@ function SchoolForm({ school }: { school: School | null }) {
     const pin = raw.replace(/[^0-9]/g, '').slice(0, 6);
     if (pin === (values.pin_code ?? '')) return;
     setValue('pin_code', pin);
+    setLocalityOpenRequest((n) => n + 1);
     setLocalityQuery('');
     setResultQuery('');
     setLocations([]);
@@ -157,6 +159,8 @@ function SchoolForm({ school }: { school: School | null }) {
                 placeholder: lookupLoading ? 'Loading localities…' : /^[1-9]\d{1,5}$/.test(values.pin_code ?? '') ? 'Search and select locality' : 'Enter at least 2 PIN digits',
                 hint: partialPin ? 'Search village name or type more PIN digits. Up to 50 matches at a time.' : 'Open the dropdown and type a locality name to filter results.',
                 onSearchChange: partialPin ? setLocalityQuery : undefined,
+                openRequest: localityOpenRequest,
+                autoOpen: /^[1-9]\d{1,5}$/.test(values.pin_code ?? '') && !lookupLoading && lookupPin === values.pin_code && resultQuery === searchQuery && locations.length > 0 && !values.location_id,
                 options: lookupPin === values.pin_code && resultQuery === searchQuery ? locations.map((loc) => ({ value: String(loc.id), label: loc.locality || loc.office_name || String(loc.id), description: [loc.pincode, loc.office_name, loc.taluka_name, loc.district_name].filter(Boolean).join(' · ') })) : [],
                 onValueChange: (value) => {
                   const loc = locations.find((item) => String(item.id) === value);
@@ -174,7 +178,7 @@ function SchoolForm({ school }: { school: School | null }) {
           }
         }),
       })),
-    [trusts.data, trusts.loading, values.pin_code, lookupPin, lookupLoading, locations, partialPin, resultQuery, searchQuery, setValue],
+    [trusts.data, trusts.loading, values.pin_code, values.location_id, lookupPin, lookupLoading, locations, partialPin, resultQuery, searchQuery, localityOpenRequest, setValue],
   );
 
   // Show the server time "08:30:00" as "08:30" in the time inputs.
