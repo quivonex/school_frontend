@@ -93,8 +93,8 @@ export function studentName(s: { first_name?: unknown; middle_name?: unknown; la
 export const studentsApi = {
   /** Django lookups on StudentProfile; server pagination (page / page_size). */
   filter: (filters: Filters, params?: PageParams) => api.post<Student[]>('student_prof/student_filter/', { filters }, { params }),
-  byClass: (school: number, standard: string, division: string) =>
-    listOrEmpty<Student>('student_prof/get_student_by_std_div/', { school, standard, division }),
+  byClass: (school: number, standard: string, division: string, academic_year?: string) =>
+    listOrEmpty<Student>('student_prof/get_student_by_std_div/', { school, standard, division, academic_year }),
   /** Full profile + class teacher name and photo URL. */
   get: (id: number, school: number) => api.post<Student>('student_prof/student_retrieve/', { student_id: id, school_id: school }),
   /** Multipart (photo, birth / medical certificate). Requires username + password (login). */

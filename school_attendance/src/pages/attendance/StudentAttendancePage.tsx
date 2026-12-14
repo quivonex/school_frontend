@@ -44,11 +44,11 @@ function DailyAttendance({ schoolId }: { schoolId: number }) {
   const today = todayIso();
 
   const students = useAsync(
-    async () => (room ? (await studentsApi.byClass(schoolId, room.standard, room.division)).filter((s) => s.is_active && (!s.academic_year || s.academic_year === room.academic_year)) : []),
+    async () => (room ? (await studentsApi.byClass(schoolId, room.standard, room.division, room.academic_year)).filter((s) => s.is_active && s.classroom === room.id) : []),
     [schoolId, room?.id],
   );
   const records = useAsync(
-    async () => (room && date ? ((await attendanceApi.filterStudentRecords({ school: schoolId, date, standard: room.standard, division: room.division })).data ?? []) : []),
+    async () => (room && date ? ((await attendanceApi.filterStudentRecords({ school: schoolId, date })).data ?? []) : []),
     [schoolId, room?.id, date],
   );
   const holidays = useAsync(() => leaveApi.holidays(schoolId), [schoolId]);

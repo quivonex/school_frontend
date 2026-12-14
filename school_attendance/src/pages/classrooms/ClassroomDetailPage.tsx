@@ -23,7 +23,7 @@ function ClassroomDetail({ schoolId }: { schoolId: number }) {
   const c = room.data;
   const teachers = useTeacherNames(schoolId);
   const students = useAsync(
-    async () => (c ? (await studentsApi.byClass(schoolId, c.standard, c.division)).filter((s) => s.academic_year === c.academic_year) : []),
+    async () => (c ? (await studentsApi.byClass(schoolId, c.standard, c.division, c.academic_year)).filter((s) => s.classroom === c.id) : []),
     [c?.id, schoolId],
   );
   useDocumentTitle(c ? `Class ${c.standard} - ${c.division}` : 'Classroom');

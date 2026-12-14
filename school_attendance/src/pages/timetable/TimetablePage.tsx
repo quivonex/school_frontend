@@ -92,7 +92,7 @@ function ClassTimetable({ schoolId }: { schoolId: number }) {
   const activeYear = year || years.current;
   const room = classrooms.find(Number(classId) || null);
   const entriesQuery = useAsync(
-    async () => (room ? (await academicsApi.timetableOfClass(room.standard, room.division)).filter((e) => e.classroom === room.id) : []),
+    async () => (room ? (await academicsApi.timetableOfClass(room.standard, room.division, schoolId, room.academic_year)).filter((e) => e.classroom === room.id) : []),
     [room?.id],
   );
   const entries = useMemo(() => entriesQuery.data ?? [], [entriesQuery.data]);
@@ -263,7 +263,7 @@ function StudentTimetable({ schoolId }: { schoolId: number }) {
   const s = me.data;
   const query = useAsync(async () => {
     if (!s?.standard || !s.division) return [] as TimetableEntry[];
-    const rows = await academicsApi.timetableOfClassForApp(s.standard, s.division);
+    const rows = await academicsApi.timetableOfClassForApp(s.standard, s.division, schoolId, s.academic_year);
     return s.classroom ? rows.filter((e) => e.classroom === s.classroom) : rows;
   }, [s?.standard, s?.division, s?.classroom]);
   const entries = useMemo(() => query.data ?? [], [query.data]);

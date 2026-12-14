@@ -39,10 +39,10 @@ function Report({ schoolId }: { schoolId: number }) {
   const query = useAsync(async () => {
     if (!ready || !room) return null;
     const [report, students] = await Promise.all([
-      attendanceApi.classReport(room.standard, room.division, mode === 'month' ? { month } : { start_date: from, end_date: to }),
-      studentsApi.byClass(schoolId, room.standard, room.division),
+      attendanceApi.classReport(room.standard, room.division, mode === 'month' ? { month } : { start_date: from, end_date: to }, schoolId, room.academic_year),
+      studentsApi.byClass(schoolId, room.standard, room.division, room.academic_year),
     ]);
-    // The report matches standard + division only; keep the students of this school's classroom.
+    // Keep the selected classroom's roster.
     const ids = new Set(students.filter((s) => !s.classroom || s.classroom === room.id).map((s) => s.id));
     return report.filter((r) => r.student_id !== undefined && ids.has(r.student_id));
   }, [ready, room?.id, mode, month, from, to, schoolId]);

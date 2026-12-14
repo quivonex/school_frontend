@@ -84,11 +84,11 @@ export const attendanceApi = {
   markByPhoto: async (school: number, photo: File) =>
     (await api.upload<PhotoMarkResult>('student_attendance/mark_attendance/', { school, group_photo: photo })).raw as PhotoMarkResult,
   /** Present / absent per student of a class on a date (present = any record that day). */
-  classDay: async (school: number, standard: string, division: string, date: string) =>
-    (await api.post<ClassDaySummary>('student_attendance/attendance/summary/', { school, standard, division, date })).raw as ClassDaySummary,
+  classDay: async (school: number, standard: string, division: string, date: string, academic_year?: string) =>
+    (await api.post<ClassDaySummary>('student_attendance/attendance/summary/', { school, standard, division, date, academic_year })).raw as ClassDaySummary,
   /** Month / date-range report of a standard + division (codes per day, present / absent counts). Not for future dates. */
-  classReport: (standard: string, division: string, period: MonthOrRange) =>
-    listOrEmpty<AttendanceReportRow>('student_attendance/student_att_by_std_div/', { standard, division, ...period }),
+  classReport: (standard: string, division: string, period: MonthOrRange, school?: number, academic_year?: string) =>
+    listOrEmpty<AttendanceReportRow>('student_attendance/student_att_by_std_div/', { standard, division, ...period, school, academic_year }),
   /** Month / date-range report of every student of the school. */
   schoolReport: (school: number, period: MonthOrRange) =>
     listOrEmpty<AttendanceReportRow>('student_attendance/student_att_retrive_all/', { school_id: school, ...period }),

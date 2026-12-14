@@ -120,11 +120,11 @@ export const academicsApi = {
    * Entries of every classroom with this standard + division (the view does not filter by school
    * or year): callers keep only the entries of their classroom id.
    */
-  timetableOfClass: (standard: string, division: string) =>
-    listOrEmpty<TimetableEntry>('school_homework/timetable/list/', { standard, division }),
+  timetableOfClass: (standard: string, division: string, school?: number, academic_year?: string) =>
+    listOrEmpty<TimetableEntry>('school_homework/timetable/list/', { standard, division, school, academic_year }),
   /** Same, for students: teacher_subject is the subject name as text. */
-  timetableOfClassForApp: (standard: string, division: string) =>
-    listOrEmpty<TimetableEntry>('school_homework/timetable/list/App/', { standard, division }),
+  timetableOfClassForApp: (standard: string, division: string, school?: number, academic_year?: string) =>
+    listOrEmpty<TimetableEntry>('school_homework/timetable/list/App/', { standard, division, school, academic_year }),
   timetableOfTeacher: (teacher: number) => listOrEmpty<TimetableEntry>('school_homework/timetable/retrive_teacher/', { teacher_id: teacher }),
   /** Refused by the view when the period is already set for that day, or (model) when the assignment is already used that day. */
   createTimetableEntry: (payload: { classroom: number; teacher_subject: number; day: string; period_detail: PeriodDetail }) =>

@@ -40,8 +40,8 @@ export const classroomsApi = {
   create: (payload: Omit<Classroom, 'id' | 'class_teacher_name'>) => api.post('school_class/create_classroom/', payload),
   update: (payload: Partial<Classroom> & { id: number }) => api.post<Classroom[]>('school_class/update_classroom/', payload),
   /** Roll numbers already used in a class. */
-  rollNumbers: (school: number, standard: string, division: string) =>
-    listOrEmpty<string>('school_class/retrive_roll_num/', { school_id: school, standard, division }),
+  rollNumbers: (school: number, standard: string, division: string, academic_year?: string) =>
+    listOrEmpty<string>('school_class/retrive_roll_num/', { school_id: school, standard, division, academic_year }),
 
   // ---- events (multipart: several "images" files)
   events: (school: number) => listOrEmpty<SchoolEvent>('school_class/event_retrieveAll/', { school_id: school }),

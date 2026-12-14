@@ -30,7 +30,7 @@ export function MyAttendance({ schoolId }: { schoolId: number }) {
     setDayBusy(true);
     setDayResult(null);
     try {
-      const res = await attendanceApi.classDay(schoolId, s.standard, s.division, day);
+      const res = await attendanceApi.classDay(schoolId, s.standard, s.division, day, s.academic_year);
       const mine = res.students.find((x) => String(x.roll_number ?? '') === String(s.roll_number ?? '') && x.name.startsWith(s.first_name));
       setDayResult(mine ? (mine.status === 'present' ? 'present' : 'absent') : 'unknown');
     } catch (err) {

@@ -34,7 +34,7 @@ function History({ schoolId }: { schoolId: number }) {
   const activeYear = year || room?.academic_year || years.current;
 
   const students = useAsync(
-    async () => (room ? (await studentsApi.byClass(schoolId, room.standard, room.division)).filter((s) => !s.classroom || s.classroom === room.id) : []),
+    async () => (room ? (await studentsApi.byClass(schoolId, room.standard, room.division, room.academic_year)).filter((s) => !s.classroom || s.classroom === room.id) : []),
     [schoolId, room?.id],
   );
   const student = (students.data ?? []).find((s) => s.id === Number(studentId)) ?? null;
@@ -43,11 +43,11 @@ function History({ schoolId }: { schoolId: number }) {
     const [y, m] = month.split('-').map(Number);
     const last = new Date(y, m, 0).getDate();
     const [report, records] = await Promise.all([
-      attendanceApi.classReport(room.standard, room.division, { month }),
-      attendanceApi.filterStudentRecords({ student: student.id, date__gte: `${month}-01`, date__lte: `${month}-${String(last).padStart(2, '0')}` }),
+      attendanceApi.classReport(room.standard, room.division, { month }, schoolId, room.academic_year),
+      attendanceApi.filterStudentRecords({ school: schoolId, student: student.id, date__gte: `${month}-01`, date__lte: `${month}-${String(last).padStart(2, '0')}` }),
     ]);
     return { row: report.find((r) => r.student_id === student.id) ?? null, records: (records.data ?? []).slice().sort((a, b) => a.date.localeCompare(b.date)) };
-  }, [room?.id, student?.id, month]);
+  }, [schoolId, room?.id, student?.id, month]);
 
   const calendar = useMemo(() => {
     if (!month) return [];

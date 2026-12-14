@@ -54,7 +54,7 @@ function ClassMarksheets({ schoolId }: { schoolId: number }) {
   const [classId, setClassId] = useState('');
   const room = classrooms.find(Number(classId) || null);
   const students = useAsync(
-    async () => (room ? (await studentsApi.byClass(schoolId, room.standard, room.division)).filter((s) => s.is_active && (!s.classroom || s.classroom === room.id)) : []),
+    async () => (room ? (await studentsApi.byClass(schoolId, room.standard, room.division, room.academic_year)).filter((s) => s.is_active && (!s.classroom || s.classroom === room.id)) : []),
     [schoolId, room?.id],
   );
   const pdf = usePdf();

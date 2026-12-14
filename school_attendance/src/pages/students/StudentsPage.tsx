@@ -45,9 +45,9 @@ function StudentList({ schoolId }: { schoolId: number }) {
 
   const filters: Filters = { school: schoolId };
   if (search.trim()) filters[searchField] = search.trim();
-  if (year) filters.academic_year = year;
-  if (standard) filters.standard = standard;
-  if (division) filters.division = division;
+  if (year) filters['classroom__academic_year'] = year;
+  if (standard) filters['classroom__standard'] = standard;
+  if (division) filters['classroom__division'] = division;
   if (gender) filters.gender = gender;
   if (status) filters.is_active = status === 'active';
 
