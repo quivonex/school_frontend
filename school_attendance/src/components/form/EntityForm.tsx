@@ -56,6 +56,7 @@ export interface FieldDef {
   onSearchChange?: (query: string) => void;
   openRequest?: number;
   autoOpen?: boolean;
+  emptyText?: string;
 }
 
 /** A fixed field list, or one built from the current values (dependent dropdowns). */
@@ -154,6 +155,7 @@ export function EntityFields({ fields, values, errors, setValue, columns = 2, fi
               onSearchChange={field.onSearchChange}
               openRequest={field.openRequest}
               autoOpen={field.autoOpen}
+              emptyText={field.emptyText}
               options={(field.options ?? []) as ComboOption[]}
               placeholder={field.placeholder}
               disabled={field.disabled}
