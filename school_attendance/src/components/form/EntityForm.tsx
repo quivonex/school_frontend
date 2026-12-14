@@ -57,6 +57,7 @@ export interface FieldDef {
   openRequest?: number;
   autoOpen?: boolean;
   emptyText?: string;
+  onLoadMore?: () => void;
 }
 
 /** A fixed field list, or one built from the current values (dependent dropdowns). */
@@ -156,6 +157,7 @@ export function EntityFields({ fields, values, errors, setValue, columns = 2, fi
               openRequest={field.openRequest}
               autoOpen={field.autoOpen}
               emptyText={field.emptyText}
+              onLoadMore={field.onLoadMore}
               options={(field.options ?? []) as ComboOption[]}
               placeholder={field.placeholder}
               disabled={field.disabled}

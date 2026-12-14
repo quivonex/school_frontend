@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import { Alert, Button, FormField, Input, Modal, Select } from '@/components/ui';
-import { mastersApi, type PincodeLocation, type State } from '@/api/masters';
+import { Alert, Button, FormField, Input, Modal, Select, Combobox } from '@/components/ui';
+import { mastersApi, type PincodeLocation, type State, type District, type Taluka } from '@/api/masters';
 import { errorMessage } from '@/api/errors';
 
 export function ManualLocationDialog({ onClose, onSaved, initialPin, initialLocality, initialState, initialDistrict, initialTaluka }: {
@@ -8,21 +8,30 @@ export function ManualLocationDialog({ onClose, onSaved, initialPin, initialLoca
   initialPin: string; initialLocality: string; initialState: string; initialDistrict: string; initialTaluka: string;
 }) {
   const [states, setStates] = useState<State[]>([]);
+  const [districts, setDistricts] = useState<District[]>([]);
+  const [talukas, setTalukas] = useState<Taluka[]>([]);
+  const [newDistrict, setNewDistrict] = useState(false);
+  const [newTaluka, setNewTaluka] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [fields, setFields] = useState({ pincode: initialPin, locality: initialLocality, state_id: '', district_name: initialDistrict, taluka_name: initialTaluka });
   useEffect(() => {
     let alive = true;
-    mastersApi.activeStates().then((rows) => {
+    Promise.all([mastersApi.activeStates(), mastersApi.activeDistricts(), mastersApi.activeTalukas()]).then(([rows, ds, ts]) => {
       if (!alive) return;
       setStates(rows);
+      setDistricts(ds);
+      setTalukas(ts);
       const state = rows.find((item) => item.state_name === initialState);
       if (state) setFields((f) => ({ ...f, state_id: String(state.id) }));
     }).catch((err) => { if (alive) setError(errorMessage(err)); }).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [initialState]);
   const update = (key: keyof typeof fields, value: string) => setFields((f) => ({ ...f, [key]: value }));
+  const districtOptions = districts.filter((item) => String(item.state) === fields.state_id);
+  const district = districtOptions.find((item) => item.district_name === fields.district_name);
+  const talukaOptions = talukas.filter((item) => item.district === district?.id && String(item.state) === fields.state_id);
   const save = async () => {
     if (!/^[1-9][0-9]{5}$/.test(fields.pincode) || !fields.state_id || !fields.locality.trim() || !fields.district_name.trim() || !fields.taluka_name.trim()) {
       setError('Enter a valid six-digit PIN and all location details.'); return;
@@ -39,9 +48,9 @@ export function ManualLocationDialog({ onClose, onSaved, initialPin, initialLoca
       {error && <div className="sm:col-span-2"><Alert tone="danger">{error}</Alert></div>}
       <FormField label="PIN code" required><Input value={fields.pincode} inputMode="numeric" maxLength={6} onChange={(e) => update('pincode', e.target.value.replace(/[^0-9]/g, ''))} /></FormField>
       <FormField label="Locality / village" required><Input value={fields.locality} maxLength={255} onChange={(e) => update('locality', e.target.value)} /></FormField>
-      <FormField label="State" required><Select value={fields.state_id} placeholder={loading ? 'Loading states…' : 'Select state'} options={states.map((s) => ({ value: String(s.id), label: s.state_name }))} onChange={(e) => setFields((f) => ({ ...f, state_id: e.target.value, district_name: '', taluka_name: '' }))} /></FormField>
-      <FormField label="District" required><Input value={fields.district_name} maxLength={100} onChange={(e) => setFields((f) => ({ ...f, district_name: e.target.value, taluka_name: '' }))} /></FormField>
-      <FormField label="Taluka" required><Input value={fields.taluka_name} maxLength={100} onChange={(e) => update('taluka_name', e.target.value)} /></FormField>
+      <FormField label="State" required><Select value={fields.state_id} placeholder={loading ? 'Loading states…' : 'Select state'} options={states.map((s) => ({ value: String(s.id), label: s.state_name }))} onChange={(e) => { setNewDistrict(false); setNewTaluka(false); setFields((f) => ({ ...f, state_id: e.target.value, district_name: '', taluka_name: '' })); }} /></FormField>
+      <FormField label="District" required>{newDistrict || (!!fields.district_name && !district) ? <div className="space-y-2"><Input value={fields.district_name} maxLength={100} onChange={(e) => setFields((f) => ({ ...f, district_name: e.target.value, taluka_name: '' }))} /><Button size="sm" variant="outline" onClick={() => { setNewDistrict(false); setNewTaluka(false); setFields((f) => ({ ...f, district_name: '', taluka_name: '' })); }}>Choose existing</Button></div> : <Combobox value={fields.district_name} disabled={!fields.state_id || loading} options={[...districtOptions.map((item) => ({ value: item.district_name, label: item.district_name })), { value: '__new__', label: '+ Add new district' }]} onChange={(value) => { setNewDistrict(value === '__new__'); setNewTaluka(false); setFields((f) => ({ ...f, district_name: value === '__new__' ? '' : value, taluka_name: '' })); }} placeholder="Search district" />}</FormField>
+      <FormField label="Taluka" required>{newDistrict || newTaluka || (!!fields.taluka_name && !talukaOptions.some((item) => item.taluka_name === fields.taluka_name)) ? <div className="space-y-2"><Input value={fields.taluka_name} maxLength={100} onChange={(e) => update('taluka_name', e.target.value)} />{!newDistrict && <Button size="sm" variant="outline" onClick={() => { setNewTaluka(false); update('taluka_name', ''); }}>Choose existing</Button>}</div> : <Combobox value={fields.taluka_name} disabled={!fields.district_name || loading} options={[...talukaOptions.map((item) => ({ value: item.taluka_name, label: item.taluka_name })), { value: '__new__', label: '+ Add new taluka' }]} onChange={(value) => { setNewTaluka(value === '__new__'); update('taluka_name', value === '__new__' ? '' : value); }} placeholder="Search taluka" />}</FormField>
       <FormField label="Country"><Input value="India" disabled /></FormField>
     </div>
   </Modal>;
@@ -76,6 +85,7 @@ export function SchoolMapDialog({ latitude, longitude, onClose, onSelect }: {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [error, setError] = useState('');
   const [tileError, setTileError] = useState(false);
+  const [tileRetry, setTileRetry] = useState(0);
   const viewport = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; center: Point; moved: boolean } | null>(null);
   const point = parsePoint(lat, lng);
@@ -136,7 +146,7 @@ export function SchoolMapDialog({ latitude, longitude, onClose, onSelect }: {
   return <Modal open title="Select exact school location" description="Pan and zoom to the school, then click or tap its exact position. Verify the pin before confirming." size="xl" onClose={onClose} footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!point} onClick={() => point && onSelect(point.lat.toFixed(6), point.lng.toFixed(6))}>Use selected location</Button></>}>
     <div className="space-y-3">
       {error && <Alert tone="danger">{error}</Alert>}
-      {tileError && <Alert tone="warning">Some map tiles could not load. Check your internet connection or enter coordinates manually.</Alert>}
+      {tileError && <Alert tone="warning">Some map tiles could not load. Check your internet connection or enter coordinates manually. <Button size="sm" variant="outline" onClick={() => { setTileError(false); setTileRetry((n) => n + 1); }}>Retry map</Button></Alert>}
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="sm" onClick={() => setZoom((z) => Math.min(19, z + 1))}>Zoom +</Button>
         <Button variant="outline" size="sm" onClick={() => setZoom((z) => Math.max(3, z - 1))}>Zoom −</Button>
@@ -153,7 +163,7 @@ export function SchoolMapDialog({ latitude, longitude, onClose, onSelect }: {
               else pan(e.key === 'ArrowLeft' ? -100 : e.key === 'ArrowRight' ? 100 : 0, e.key === 'ArrowUp' ? -100 : e.key === 'ArrowDown' ? 100 : 0);
             }
           }}>
-          {tiles.map((t) => <img key={t.key} src={t.url} alt="" draggable={false} referrerPolicy="strict-origin-when-cross-origin" onError={() => setTileError(true)} className="pointer-events-none absolute max-w-none" style={{ left: t.x, top: t.y, width: 256, height: 256 }} />)}
+          {tiles.map((t) => <img key={t.key + ':' + tileRetry} src={t.url} alt="" draggable={false} referrerPolicy="strict-origin-when-cross-origin" onError={() => setTileError(true)} className="pointer-events-none absolute max-w-none" style={{ left: t.x, top: t.y, width: 256, height: 256 }} />)}
           {marker && <div className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full text-red-600 drop-shadow" style={{ left: markerX, top: markerY }}><svg width="30" height="40" viewBox="0 0 30 40" aria-hidden="true"><path d="M15 39C12 31 1 22 1 14a14 14 0 1 1 28 0c0 8-11 17-14 25Z" fill="currentColor" stroke="white" strokeWidth="2"/><circle cx="15" cy="14" r="5" fill="white"/></svg></div>}
         </div>
         <a className="absolute bottom-0 right-0 z-20 bg-white/90 px-1 text-[10px] text-slate-700 underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>

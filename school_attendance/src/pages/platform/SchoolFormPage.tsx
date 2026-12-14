@@ -44,6 +44,8 @@ function SchoolForm({ school }: { school: School | null }) {
   const toast = useToast();
   const { reloadSchools } = useSchool();
   const [locations, setLocations] = useState<PincodeLocation[]>([]);
+  const [offset, setOffset] = useState(0);
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
   const [lookupPin, setLookupPin] = useState('');
   const [localityOpenRequest, setLocalityOpenRequest] = useState(0);
   const [localityQuery, setLocalityQuery] = useState('');
@@ -91,8 +93,11 @@ function SchoolForm({ school }: { school: School | null }) {
   useEffect(() => {
     const pin = values.pin_code ?? '';
     const controller = new AbortController();
-    setLocations([]);
-    setLookupPin('');
+    if (offset === 0) {
+      setLocations([]);
+      setLookupPin('');
+      setNextOffset(null);
+    }
     setLookupError('');
     if (pin ? !/^[1-9]\d{1,5}$/.test(pin) : searchQuery.length < 2) {
       setLookupLoading(false);
@@ -101,11 +106,13 @@ function SchoolForm({ school }: { school: School | null }) {
     setLookupLoading(true);
     const timer = window.setTimeout(async () => {
       try {
-        const rows = await mastersApi.lookupPincode(pin, controller.signal, searchQuery);
+        const { rows, nextOffset: next } = await mastersApi.lookupPincodePage(pin, controller.signal, searchQuery, offset);
         if (controller.signal.aborted) return;
-        setLocations(rows);
+        setNextOffset(next);
+        setLocations((previous) => offset === 0 ? rows : [...previous, ...rows.filter((row) => !previous.some((old) => old.id === row.id))]);
         setLookupPin(pin);
         setResultQuery(searchQuery);
+        if (offset > 0) return;
         const existing = rows.find((loc) => String(loc.id) === values.location_id);
         if (existing) {
           setValue('country', existing.country ?? '');
@@ -127,13 +134,15 @@ function SchoolForm({ school }: { school: School | null }) {
     return () => { window.clearTimeout(timer); controller.abort(); };
     // Search by PIN prefix and (for partial PINs) locality text; full PIN retains exact lookup.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [values.pin_code, searchQuery, retry]);
+  }, [values.pin_code, searchQuery, retry, offset]);
 
   const changePincode = (raw: string) => {
     const pin = raw.replace(/[^0-9]/g, '').slice(0, 6);
     if (pin === (values.pin_code ?? '')) return;
     setValue('pin_code', pin);
     setLocalityOpenRequest((n) => n + 1);
+    setOffset(0);
+    setNextOffset(null);
     setLocalityQuery('');
     setResultQuery('');
     setLocations([]);
@@ -167,17 +176,20 @@ function SchoolForm({ school }: { school: School | null }) {
                 disabled: false,
                 placeholder: lookupLoading ? 'Loading localities…' : 'Search and select locality',
                 emptyText: !pinValue && searchQuery.length < 2 ? 'Type at least 2 characters of a locality name.' : lookupError || 'No matching localities.',
-                hint: partialPin ? 'Search by village name (at least 2 characters), with or without a PIN. Up to 50 matches.' : 'Open the dropdown and type a locality name to filter results.',
-                onSearchChange: partialPin ? setLocalityQuery : undefined,
+                hint: partialPin ? 'Search by village name or PIN prefix. Load more to see additional matches.' : 'Filter within this PIN, or use Search all localities to search across PINs.',
+                onSearchChange: partialPin ? (query) => { setOffset(0); setNextOffset(null); setLocalityQuery(query); } : undefined,
+                onLoadMore: nextOffset !== null && lookupPin === pinValue && resultQuery === searchQuery ? () => setOffset(nextOffset) : undefined,
                 openRequest: localityOpenRequest,
                 autoOpen: /^[1-9]\d{1,5}$/.test(values.pin_code ?? '') && !lookupLoading && lookupPin === pinValue && resultQuery === searchQuery && locations.length > 0 && !values.location_id,
-                options: !lookupLoading && lookupPin === pinValue && resultQuery === searchQuery ? locations.map((loc) => ({ value: String(loc.id), label: loc.locality || loc.office_name || String(loc.id), description: [loc.pincode, loc.office_name, loc.taluka_name, loc.district_name].filter(Boolean).join(' · ') })) : [],
+                options: lookupPin === pinValue && resultQuery === searchQuery ? locations.map((loc) => ({ value: String(loc.id), label: loc.locality || loc.office_name || String(loc.id), description: [loc.pincode, loc.office_name, loc.taluka_name, loc.district_name].filter(Boolean).join(' · ') })) : [],
                 onValueChange: (value) => {
                   const loc = locations.find((item) => String(item.id) === value);
                   if (loc && lookupPin === pinValue && resultQuery === searchQuery) {
                     setValue('pin_code', loc.pincode);
+                    setOffset(0);
+                    setNextOffset(null);
                     setLocalityQuery('');
-                    applyLocation(loc);
+                    if (String(loc.id) !== values.location_id) applyLocation(loc);
                     setMapOpen(true);
                   } else {
                     applyLocation(undefined);
@@ -189,7 +201,7 @@ function SchoolForm({ school }: { school: School | null }) {
           }
         }),
       })),
-    [trusts.data, trusts.loading, values.pin_code, values.location_id, pinValue, lookupPin, lookupLoading, lookupError, locations, partialPin, resultQuery, searchQuery, localityOpenRequest, setValue],
+    [trusts.data, trusts.loading, values.pin_code, values.location_id, pinValue, lookupPin, lookupLoading, lookupError, locations, partialPin, resultQuery, searchQuery, localityOpenRequest, nextOffset, setValue],
   );
 
   // Show the server time "08:30:00" as "08:30" in the time inputs.
@@ -223,6 +235,7 @@ function SchoolForm({ school }: { school: School | null }) {
               <EntityFields fields={section.fields.filter((field) => field.name !== 'pin_code')} values={values} errors={form.errors} setValue={setValue} />
               {section.title === 'Location' && (
                 <div className="mt-3 flex flex-wrap gap-2">
+                  {pinValue && <Button variant="outline" onClick={() => changePincode('')}>Search all localities</Button>}
                   {user?.role === 'SUPERADMIN' && <Button variant="outline" leftIcon={<Plus className="h-4 w-4" />} onClick={() => setManualOpen(true)}>Add missing location</Button>}
                   <Button variant="outline" leftIcon={<MapPin className="h-4 w-4" />} onClick={() => setMapOpen(true)}>Select exact location on map</Button>
                 </div>
@@ -266,6 +279,8 @@ function SchoolForm({ school }: { school: School | null }) {
       </form>
       {manualOpen && <ManualLocationDialog onClose={closeManual} initialPin={pinValue} initialLocality={localityQuery} initialState={values.state_name ?? ''} initialDistrict={values.district_name ?? ''} initialTaluka={values.taluka_name ?? ''} onSaved={(loc) => {
         setValue('pin_code', loc.pincode);
+        setOffset(0);
+        setNextOffset(null);
         setLocalityQuery('');
         setResultQuery('');
         setLookupError('');

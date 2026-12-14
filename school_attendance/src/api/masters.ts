@@ -66,6 +66,12 @@ export const mastersApi = {
     (await api.post<PincodeLocation>('state/location/create/', payload)).data,
   lookupPincode: async (pincode: string, signal?: AbortSignal, query = '') =>
     (await api.post<PincodeLocation[]>('state/pincode/', { pincode, ...(query ? { query } : {}) }, { signal })).data ?? [],
+  lookupPincodePage: async (pincode: string, signal?: AbortSignal, query = '', offset = 0) => {
+    const res = await api.post<PincodeLocation[]>('state/pincode/', { pincode, query, offset }, { signal });
+    if (!Array.isArray(res.data)) throw new Error('Unexpected location response.');
+    const meta = res.raw as { next_offset?: number | null; has_more?: boolean };
+    return { rows: res.data, nextOffset: meta.has_more && typeof meta.next_offset === 'number' ? meta.next_offset : null };
+  },
 
   // ---- geography (lists include inactive rows; "Active" lists exclude them)
   states: () => listOrEmpty<State>('state/state_retrieveAll/'),

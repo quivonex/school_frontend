@@ -24,6 +24,7 @@ interface ComboboxProps {
   invalid?: boolean;
   clearable?: boolean;
   emptyText?: string;
+  onLoadMore?: () => void;
   id?: string;
   name?: string;
   required?: boolean;
@@ -48,6 +49,7 @@ export function Combobox({
   invalid,
   clearable = true,
   emptyText = 'No matches',
+  onLoadMore,
   id,
   name,
   required,
@@ -201,6 +203,7 @@ export function Combobox({
               </li>
             ))}
           </ul>
+          {onLoadMore && <button type="button" disabled={loading} onMouseDown={(event) => event.preventDefault()} onClick={onLoadMore} className="w-full border-t border-slate-100 px-3 py-2 text-sm font-medium text-primary-600 disabled:opacity-50">{loading ? 'Loading…' : 'Load more'}</button>}
         </div>
       )}
     </div>
