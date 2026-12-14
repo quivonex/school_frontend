@@ -308,7 +308,7 @@ function ClassFees({ schoolId }: { schoolId: number }) {
         onClose={() => setEditing(null)}
         onSubmit={async (v) => {
           if (!editing?.payment.transaction_id) return;
-          await feesApi.updatePayment({ transaction_id: editing.payment.transaction_id, amount_paid: v.amount_paid.trim(), paid_on: v.paid_on, paid_via: v.paid_via, remark: v.remark.trim() });
+          await feesApi.updatePayment({ school: schoolId, transaction_id: editing.payment.transaction_id, amount_paid: v.amount_paid.trim(), paid_on: v.paid_on, paid_via: v.paid_via, remark: v.remark.trim() });
           toast.success('Payment updated');
           setEditing(null);
           data.reload();

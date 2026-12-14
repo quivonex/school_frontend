@@ -16,11 +16,7 @@ export function FeeStructuresPage() {
   return <RequireSchool>{(schoolId) => <Structures schoolId={schoolId} />}</RequireSchool>;
 }
 
-/**
- * Fee heads per standard and academic year. The total is set by the backend when the structure is
- * created (Bus is not included) and is not recalculated when it is edited, so a changed structure
- * shows a warning when its stored total no longer matches the heads.
- */
+/** Fee heads per standard and academic year; assigned structures preserve existing balances. */
 function Structures({ schoolId }: { schoolId: number }) {
   const { can } = usePermissions();
   const years = useYearIds(schoolId);
@@ -41,8 +37,7 @@ function Structures({ schoolId }: { schoolId: number }) {
         <>
           <FeesTabs />
           <Alert tone="info" className="mb-4">
-            The total is calculated by the server when a structure is created and does not include Bus. Editing a structure does not change its stored total;
-            create a new structure if the total must change.
+            The server calculates the total including Bus. Unassigned structures can be recalculated; create a new structure to revise fees already assigned to students.
           </Alert>
         </>
       }
@@ -61,7 +56,7 @@ function Structures({ schoolId }: { schoolId: number }) {
             return (
               <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900">
                 {mismatch && (
-                  <span title={`The heads add up to ${formatCurrency(headsTotal(s))}; the stored total was not updated after an edit.`}>
+                  <span title={`The heads add up to ${formatCurrency(headsTotal(s))}; the stored total differs (possibly a legacy structure).`}>
                     <TriangleAlert className="h-4 w-4 text-amber-500" />
                   </span>
                 )}
@@ -86,7 +81,7 @@ function Structures({ schoolId }: { schoolId: number }) {
           label: `${h.label} (₹)`,
           inputMode: 'decimal' as const,
           check: (v: string) => moneyError(v),
-          hint: h.key === 'bus' ? 'Not included in the total' : undefined,
+          hint: h.key === 'bus' ? 'Included in the total' : undefined,
         })),
         {
           name: 'remark',
@@ -94,8 +89,8 @@ function Structures({ schoolId }: { schoolId: number }) {
           wide: true,
           maxLength: 200,
           hint: row
-            ? `Heads add up to ${formatCurrency(headsTotal(values))}; the stored total stays ${formatCurrency(row.Total_amount)}.`
-            : `Total saved by the server: ${formatCurrency(headsTotal(values))} (without Bus).`,
+            ? `Calculated total: ${formatCurrency(headsTotal(values))}. Assigned fee amounts cannot be changed.`
+            : `Total saved by the server: ${formatCurrency(headsTotal(values))}.`,
         },
       ]}
       toValues={(s) => ({

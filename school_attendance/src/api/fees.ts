@@ -2,8 +2,7 @@
  * feeStucture app (feeStucture/views.py, serializers.py, models.py).
  *
  * - FeeStructure: fee heads of a standard for an academic year (AcademicYear id). The backend
- *   sets Total_amount when the structure is created (Donation + Exam fee + Tuition + Shoes +
- *   Books + Notebook + Uniform; Bus is not included) and does not recalculate it on update.
+ *   includes all fee heads and recalculates unassigned structures. Assigned totals are protected.
  * - FeeRecordDetail: a student's fee for one structure ("assigned fee"); paying_amount and
  *   pending_fee are kept by the backend.
  * - FeeInstallment: a payment against a fee record. Saving one recalculates the record:
@@ -26,8 +25,8 @@ export const FEE_HEADS = [
   { key: 'bus', label: 'Bus' },
 ] as const;
 export type FeeHead = (typeof FEE_HEADS)[number]['key'];
-/** Heads the backend adds into Total_amount on create (bus is left out by the serializer). */
-export const TOTAL_HEADS: FeeHead[] = ['Donation', 'Exam_fee', 'Tution', 'shoes', 'books', 'notebook', 'uniform'];
+/** All fee heads included in new and unassigned structures. */
+export const TOTAL_HEADS: FeeHead[] = ['Donation', 'Exam_fee', 'Tution', 'shoes', 'books', 'notebook', 'uniform', 'bus'];
 
 export const PAYMENT_METHODS = [
   { value: 'offline', label: 'Offline (cash / cheque / at the office)' },
@@ -121,10 +120,10 @@ export const feesApi = {
   pay: (payload: { school: number; fee_record: number; amount_paid: string; paid_on: string; paid_via: string; transaction_id?: string; remark?: string }) =>
     api.post<FeeInstallment>('feeStucture/installment/create/', payload),
   /** Correct a payment; the backend finds it by its transaction id. */
-  updatePayment: (payload: { transaction_id: string; amount_paid?: string; paid_on?: string; paid_via?: string; remark?: string }) =>
+  updatePayment: (payload: { transaction_id: string; school?: number; amount_paid?: string; paid_on?: string; paid_via?: string; remark?: string }) =>
     api.post<FeeInstallment>('feeStucture/installment/update/', payload),
 
-  /** Fee record PDF of a student (see BATCH_FE_5.md: the backend template is missing). */
+  /** Fee record PDF of a student. */
   recordsPdf: (school: number, student: number) => downloadPdf('feeStucture/fee-records-pdf/', { school, student_id: student }, { filename: `fee_record_${student}.pdf` }),
 };
 

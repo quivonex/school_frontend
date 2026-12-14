@@ -30,8 +30,8 @@ describe('fee utils', () => {
     expect(moneyError('')).toBeNull();
   });
 
-  it('totals the heads the backend counts (bus excluded)', () => {
-    expect(headsTotal({ Tution: '1000', Exam_fee: '200', bus: '5000', books: null })).toBe(1200);
+  it('totals all fee heads including bus', () => {
+    expect(headsTotal({ Tution: '1000', Exam_fee: '200', bus: '5000', books: null })).toBe(6200);
   });
 
   it('escapes receipt content', () => {
