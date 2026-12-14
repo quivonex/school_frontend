@@ -17,6 +17,7 @@ import { FeeStatusBadge, FeesTabs } from './FeeBits';
 import { useYearIds } from './useYearIds';
 import { FeeRecordDetails } from './FeeRecordDetails';
 import { MyFees } from './MyFees';
+import { BulkFeeDialog } from './BulkFeeDialog';
 import { classFeeSummary, paymentError, structureLabel, sumAmounts } from './feeUtils';
 
 export function FeesPage() {
@@ -37,6 +38,8 @@ function ClassFees({ schoolId }: { schoolId: number }) {
   const { can } = usePermissions();
   const { school } = useSchool();
   const canAssign = can('feeStucture/fee-record/create/');
+  const canBulkAssign = can('feeStucture/fee-record/bulk-assign/');
+  const [bulkOpen, setBulkOpen] = useState(false);
   const canPay = can('feeStucture/installment/create/');
   const canEditPayment = can('feeStucture/installment/update/');
   const years = useYearIds(schoolId);
@@ -117,11 +120,12 @@ function ClassFees({ schoolId }: { schoolId: number }) {
         title="Student fees"
         description="Assign fee structures, record payments made at the office or online, and print receipts."
         actions={
-          rows.length > 0 && (
-            <Button variant="outline" leftIcon={<Download className="h-4 w-4" />} onClick={csv}>
-              Download CSV
-            </Button>
-          )
+          <div className="flex flex-wrap gap-2">
+            {canBulkAssign && room && yearId && !data.loading && !data.error && available.length > 0 && rows.some((r) => r.student.is_active && unassigned(r).length > 0) && (
+              <Button leftIcon={<Users className="h-4 w-4" />} onClick={() => setBulkOpen(true)}>Bulk Assign</Button>
+            )}
+            {rows.length > 0 && <Button variant="outline" leftIcon={<Download className="h-4 w-4" />} onClick={csv}>Download CSV</Button>}
+          </div>
         }
       />
       <FeesTabs />
@@ -228,6 +232,12 @@ function ClassFees({ schoolId }: { schoolId: number }) {
           </div>
         )}
       </Modal>
+
+      {bulkOpen && room && yearId && (
+        <BulkFeeDialog key={`${schoolId}-${room.id}-${yearId}`} schoolId={schoolId} classroomId={room.id} yearId={yearId}
+          classLabel={`${room.standard} - ${room.division} · ${yearName}`} rows={rows} structures={available}
+          onClose={() => setBulkOpen(false)} onAssigned={() => { setBulkOpen(false); data.reload(); }} />
+      )}
 
       {/* Assign a fee structure */}
       <EntityFormModal

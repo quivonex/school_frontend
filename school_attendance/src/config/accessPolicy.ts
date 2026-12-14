@@ -18,6 +18,7 @@ export const ACCESS_POLICY: Record<string, readonly Role[]> = {
   "college/Department/update/": ["SUPERADMIN"],
   "feeStucture/fee-history/": ["ADMIN", "STAFF", "STUDENT", "SUPERADMIN", "TEACHER"],
   "feeStucture/fee-record/create/": ["ADMIN", "SUPERADMIN"],
+  "feeStucture/fee-record/bulk-assign/": ["ADMIN", "SUPERADMIN"],
   "feeStucture/fee-record/retrieve-all/": ["ADMIN", "STAFF", "SUPERADMIN", "TEACHER"],
   "feeStucture/fee-record/retrieveId/": ["ADMIN", "STAFF", "SUPERADMIN", "TEACHER"],
   "feeStucture/fee-record/retrieve_student/": ["ADMIN", "STAFF", "STUDENT", "SUPERADMIN", "TEACHER"],
