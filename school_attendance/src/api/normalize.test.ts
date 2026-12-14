@@ -85,3 +85,18 @@ describe('server error messages', () => {
     expect(normalizeResponse(400, { msg: 'Quantity must be a valid integer' }).message).toBe('Quantity must be a valid integer');
   });
 });
+
+
+describe('additional response contracts', () => {
+  it('extracts details field errors', () => {
+    expect(normalizeResponse(400, { error: 'Validation failed', details: { amount_paid: ['Invalid.'] } }).fieldErrors).toEqual({ amount_paid: 'Invalid.' });
+  });
+  it('unpacks nested pagination', () => {
+    const r = normalizeResponse(200, { data: { results: [{ id: 1 }], pagination: { count: 1, page: 1, page_size: 10, total_pages: 1 } } });
+    expect(r.data).toEqual([{ id: 1 }]);
+    expect(r.pagination?.count).toBe(1);
+  });
+  it('rejects an HTML success page', () => {
+    expect(normalizeResponse(200, '<html>SPA fallback</html>').ok).toBe(false);
+  });
+});

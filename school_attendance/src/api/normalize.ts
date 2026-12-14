@@ -96,7 +96,8 @@ export function extractFieldErrors(value: unknown): Record<string, string> {
 
 function readPagination(value: unknown): Pagination | null {
   if (!isDict(value)) return null;
-  const source = isDict(value.pagination) ? value.pagination : value;
+  const inner = isDict(value.data) ? value.data : null;
+  const source = isDict(value.pagination) ? value.pagination : inner && isDict(inner.pagination) ? inner.pagination : value;
   const { count, page, page_size: pageSize, total_pages: totalPages } = source as Dict;
   if ([count, page, pageSize, totalPages].every((n) => typeof n === 'number')) {
     return {
@@ -120,18 +121,20 @@ export function normalizeResponse<T = unknown>(httpStatus: number, body: unknown
       dict.status === 'error' ||
       dict.status === 'failed' ||
       dict.success === false);
-  const ok = httpOk && !flaggedError;
+  const htmlReply = typeof body === 'string' && /^\s*(?:<!doctype html|<html\b)/i.test(body);
+  const ok = httpOk && !flaggedError && !htmlReply;
 
   let data: unknown = body;
   if (dict) {
     if ('data' in dict) data = dict.data;
-    else if ('results' in dict && readPagination(dict)) data = dict.results;
+    else if (Array.isArray(dict.results)) data = dict.results;
+    if (isDict(data) && Array.isArray(data.results) && readPagination(dict)) data = data.results;
   }
 
   let fieldErrors: Record<string, string> = {};
   let code: string | null = null;
   if (!ok && dict) {
-    for (const key of ['error', 'errors', 'data']) {
+    for (const key of ['error', 'errors', 'details', 'data']) {
       const found = extractFieldErrors(dict[key]);
       if (Object.keys(found).length) {
         fieldErrors = found;
@@ -160,7 +163,7 @@ export function normalizeResponse<T = unknown>(httpStatus: number, body: unknown
   if (!ok && (!message || /^validation failed\.?$/i.test(message)) && fieldErrors._form) {
     message = fieldErrors._form;
   }
-  if (!message && !ok) message = firstText(Object.values(fieldErrors)) || defaultMessage(httpStatus);
+  if (!message && !ok) message = firstText(Object.values(fieldErrors)) || defaultMessage(httpStatus) || 'Unexpected response from the server.';
   // Server errors must not show exception text (stack traces, SQL, file paths) to users.
   if (!ok && httpStatus >= 500 && looksTechnical(message)) message = defaultMessage(httpStatus);
 

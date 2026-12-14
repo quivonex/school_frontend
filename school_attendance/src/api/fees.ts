@@ -11,6 +11,7 @@
  */
 import { api } from './client';
 import { ApiError } from './errors';
+import { isEmptyListReply, listData } from './lists';
 import { downloadPdf } from './pdf';
 import type { ApiResult } from './types';
 
@@ -86,8 +87,8 @@ export const feesApi = {
   /** Every structure of the school (all years). 404 when none: returned as []. */
   structures: async (school: number) => {
     const res = await api.post<FeeStructure[]>('feeStucture/fee-structure-retrieve-all/', { school }, { allowError: true });
-    if (res.ok) return res.data ?? [];
-    if (res.status === 404) return [];
+    if (res.ok) return listData<FeeStructure>(res);
+    if (isEmptyListReply(res)) return [];
     throw ApiError.fromResult(res as ApiResult);
   },
   getStructure: async (school: number, id: number) => (await api.post<FeeStructure>('feeStucture/fee-structure-retrieve-id/', { school, id })).data,
@@ -103,8 +104,8 @@ export const feesApi = {
   /** All fee records of a student (with installments). 404 when none: returned as []. */
   studentFees: async (school: number, student: number) => {
     const res = await api.post<FeeRecord[]>('feeStucture/fee-record/retrieve_student/', { school, student_id: student }, { allowError: true });
-    if (res.ok) return (Array.isArray(res.raw) ? res.raw : (res.data ?? [])) as FeeRecord[];
-    if (res.status === 404) return [];
+    if (res.ok) return listData<FeeRecord>(res);
+    if (isEmptyListReply(res)) return [];
     throw ApiError.fromResult(res as ApiResult);
   },
   getRecord: async (school: number, id: number) => (await api.post<FeeRecord & { standard?: string }>('feeStucture/fee-record/retrieveId/', { school, id })).data,

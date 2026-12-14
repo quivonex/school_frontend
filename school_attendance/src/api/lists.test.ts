@@ -29,6 +29,20 @@ describe('list helpers', () => {
     expect(await listOrEmpty('school/list/period/', { school: 1 })).toEqual([]);
   });
 
+  it('does not hide an unknown API URL or missing school', async () => {
+    for (const data of [{ detail: 'Not found.' }, { error: 'School not found' }, '<html>Not Found</html>']) {
+      routes['school/list/period/'] = { status: 404, data };
+      await expect(listOrEmpty('school/list/period/')).rejects.toBeInstanceOf(Error);
+    }
+  });
+
+  it('reads nested results and refuses a metadata-only object', async () => {
+    routes['school/list/period/'] = { status: 200, data: { data: { results: [{ id: 1 }] } } };
+    expect(await listOrEmpty('school/list/period/')).toEqual([{ id: 1 }]);
+    routes['school/list/period/'] = { status: 200, data: { message: 'ok' } };
+    await expect(listOrEmpty('school/list/period/')).rejects.toBeInstanceOf(Error);
+  });
+
   it('still throws on other errors', async () => {
     routes['school/list/period/'] = { status: 400, data: { error: 'School ID is required' } };
     await expect(listOrEmpty('school/list/period/', {})).rejects.toBeInstanceOf(Error);

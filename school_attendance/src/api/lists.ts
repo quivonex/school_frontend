@@ -9,9 +9,36 @@ import type { ApiResult } from './types';
 
 export async function listOrEmpty<T>(url: string, body: unknown = {}, options: RequestOptions = {}): Promise<T[]> {
   const result = await api.post<T[] | T>(url, body, { ...options, allowError: true });
-  if (result.ok) return toArray<T>(result.data);
-  if (result.status === 404) return [];
+  if (result.ok) return listData<T>(result);
+  if (isEmptyListReply(result)) return [];
   throw ApiError.fromResult(result as ApiResult);
+}
+
+/** Only explicit legacy 'no rows' replies count as empty; a missing URL or parent does not. */
+export function isEmptyListReply(result: ApiResult): boolean {
+  if (result.status !== 404 || !result.raw || typeof result.raw !== 'object' || Array.isArray(result.raw)) return false;
+  const raw = result.raw as Record<string, unknown>;
+  if (result.code === 'empty_list') return true;
+  const message = [raw.message, raw.msg, raw.error].find((v): v is string => typeof v === 'string');
+  if (!message) return false;
+  return /^no (?:[\w-]+ )*(?:records?|entries|data|teachers|students|drivers|buses|timetables|homework|structures|policies|attendance|assignments|categories|books|issues|routes|stops|staff|holidays|years|menus|notifications|applications|subjects|events|schools|trusts|logs|stock|payments|installments|visitors|donations|tours|history|results|details)(?: [\w-]+)* (?:found|available|exist)(?:\b|\.)/i.test(message.trim())
+    || /^no (?:buses|students|teachers) assigned\b/i.test(message.trim())
+    || /^no (?:records?|data) (?:for|to display)\b/i.test(message.trim());
+}
+
+/** Decode list envelopes without accidentally rendering an error/metadata object as a row. */
+export function listData<T>(result: ApiResult): T[] {
+  const data = result.data;
+  if (Array.isArray(data)) return data as T[];
+  if (data === null || data === undefined || data === '') return [];
+  if (typeof data === 'object') {
+    const obj = data as Record<string, unknown>;
+    for (const key of ['results', 'records', 'students', 'teachers', 'items']) {
+      if (Array.isArray(obj[key])) return obj[key] as T[];
+    }
+    if ('id' in obj || 'pk' in obj) return [data as T];
+  }
+  throw new ApiError('Unexpected list response from the server.', result.status, result);
 }
 
 /** Some views return one object inside a list ("data": [obj]); this always gives an array. */
