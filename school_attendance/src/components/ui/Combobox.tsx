@@ -14,6 +14,7 @@ interface ComboboxProps {
   options: ComboOption[];
   value: string;
   onChange: (value: string) => void;
+  onSearchChange?: (query: string) => void;
   placeholder?: string;
   disabled?: boolean;
   loading?: boolean;
@@ -35,6 +36,7 @@ export function Combobox({
   options,
   value,
   onChange,
+  onSearchChange,
   placeholder = 'Select...',
   disabled,
   loading,
@@ -57,9 +59,9 @@ export function Combobox({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return options;
+    if (!q || onSearchChange) return options;
     return options.filter((o) => o.label.toLowerCase().includes(q) || o.description?.toLowerCase().includes(q));
-  }, [options, query]);
+  }, [options, query, onSearchChange]);
 
   useEffect(() => {
     if (!open) return;
@@ -73,6 +75,7 @@ export function Combobox({
   const openList = () => {
     if (disabled) return;
     setQuery('');
+    onSearchChange?.('');
     setActive(Math.max(0, options.findIndex((o) => o.value === value)));
     setOpen(true);
     window.setTimeout(() => input.current?.focus(), 0);
@@ -146,6 +149,7 @@ export function Combobox({
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
+                onSearchChange?.(e.target.value);
                 setActive(0);
               }}
               onKeyDown={onKeyDown}

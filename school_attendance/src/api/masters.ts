@@ -62,8 +62,8 @@ export interface SchoolMaster {
 export type SchoolMasterKind = 'cast' | 'religion' | 'category';
 
 export const mastersApi = {
-  lookupPincode: async (pincode: string, signal?: AbortSignal) =>
-    (await api.post<PincodeLocation[]>('state/pincode/', { pincode }, { signal })).data ?? [],
+  lookupPincode: async (pincode: string, signal?: AbortSignal, query = '') =>
+    (await api.post<PincodeLocation[]>('state/pincode/', { pincode, ...(query ? { query } : {}) }, { signal })).data ?? [],
 
   // ---- geography (lists include inactive rows; "Active" lists exclude them)
   states: () => listOrEmpty<State>('state/state_retrieveAll/'),

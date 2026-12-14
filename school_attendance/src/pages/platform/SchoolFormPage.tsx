@@ -39,6 +39,8 @@ function SchoolForm({ school }: { school: School | null }) {
   const { reloadSchools } = useSchool();
   const [locations, setLocations] = useState<PincodeLocation[]>([]);
   const [lookupPin, setLookupPin] = useState('');
+  const [localityQuery, setLocalityQuery] = useState('');
+  const [resultQuery, setResultQuery] = useState('');
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -64,6 +66,8 @@ function SchoolForm({ school }: { school: School | null }) {
     },
   });
   const { values, setValue } = form;
+  const partialPin = (values.pin_code ?? '').length < 6;
+  const searchQuery = partialPin ? localityQuery.trim() : '';
 
   const applyLocation = (loc: PincodeLocation | undefined) => {
     setValue('location_id', loc ? String(loc.id) : '');
@@ -82,17 +86,18 @@ function SchoolForm({ school }: { school: School | null }) {
     setLocations([]);
     setLookupPin('');
     setLookupError('');
-    if (!/^[1-9]\d{5}$/.test(pin)) {
+    if (!/^[1-9]\d{1,5}$/.test(pin)) {
       setLookupLoading(false);
       return () => controller.abort();
     }
     setLookupLoading(true);
     const timer = window.setTimeout(async () => {
       try {
-        const rows = await mastersApi.lookupPincode(pin, controller.signal);
+        const rows = await mastersApi.lookupPincode(pin, controller.signal, searchQuery);
         if (controller.signal.aborted) return;
         setLocations(rows);
         setLookupPin(pin);
+        setResultQuery(searchQuery);
         const existing = rows.find((loc) => String(loc.id) === values.location_id);
         if (existing) {
           setValue('country', existing.country ?? '');
@@ -100,24 +105,26 @@ function SchoolForm({ school }: { school: School | null }) {
           setValue('district_name', existing.district_name ?? '');
           setValue('taluka_name', existing.taluka_name ?? '');
         } else {
-          applyLocation(rows.length === 1 ? rows[0] : undefined);
+          applyLocation(pin.length === 6 && rows.length === 1 ? rows[0] : undefined);
         }
-        if (!rows.length) setLookupError('No localities found for this PIN code.');
+        if (!rows.length && pin.length === 6) setLookupError('No localities found for this PIN code.');
       } catch (error) {
         if (!controller.signal.aborted) setLookupError(errorMessage(error));
       } finally {
         if (!controller.signal.aborted) setLookupLoading(false);
       }
-    }, 250);
+    }, 300);
     return () => { window.clearTimeout(timer); controller.abort(); };
-    // Only a PIN change or explicit retry should trigger a fresh lookup.
+    // Search by PIN prefix and (for partial PINs) locality text; full PIN retains exact lookup.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [values.pin_code, retry]);
+  }, [values.pin_code, searchQuery, retry]);
 
   const changePincode = (raw: string) => {
     const pin = raw.replace(/[^0-9]/g, '').slice(0, 6);
     if (pin === (values.pin_code ?? '')) return;
     setValue('pin_code', pin);
+    setLocalityQuery('');
+    setResultQuery('');
     setLocations([]);
     setLookupPin('');
     setLookupError('');
@@ -146,18 +153,28 @@ function SchoolForm({ school }: { school: School | null }) {
               return {
                 ...field,
                 loading: lookupLoading,
-                disabled: lookupLoading || lookupPin !== values.pin_code || !locations.length,
-                placeholder: lookupLoading ? 'Loading localities…' : locations.length ? 'Search and select locality' : 'Enter PIN code first',
-                hint: 'Open the dropdown and type a locality name to filter results.',
-                options: locations.map((loc) => ({ value: String(loc.id), label: loc.locality || loc.office_name || String(loc.id), description: [loc.office_name, loc.taluka_name, loc.district_name].filter(Boolean).join(' · ') })),
-                onValueChange: (value) => applyLocation(locations.find((loc) => String(loc.id) === value)),
+                disabled: partialPin ? !/^[1-9]\d{1,4}$/.test(values.pin_code ?? '') : lookupLoading || lookupPin !== values.pin_code || !locations.length,
+                placeholder: lookupLoading ? 'Loading localities…' : /^[1-9]\d{1,5}$/.test(values.pin_code ?? '') ? 'Search and select locality' : 'Enter at least 2 PIN digits',
+                hint: partialPin ? 'Search village name or type more PIN digits. Up to 50 matches at a time.' : 'Open the dropdown and type a locality name to filter results.',
+                onSearchChange: partialPin ? setLocalityQuery : undefined,
+                options: lookupPin === values.pin_code && resultQuery === searchQuery ? locations.map((loc) => ({ value: String(loc.id), label: loc.locality || loc.office_name || String(loc.id), description: [loc.pincode, loc.office_name, loc.taluka_name, loc.district_name].filter(Boolean).join(' · ') })) : [],
+                onValueChange: (value) => {
+                  const loc = locations.find((item) => String(item.id) === value);
+                  if (loc && lookupPin === values.pin_code && resultQuery === searchQuery) {
+                    setValue('pin_code', loc.pincode);
+                    setLocalityQuery('');
+                    applyLocation(loc);
+                  } else {
+                    applyLocation(undefined);
+                  }
+                },
               };
             default:
               return field;
           }
         }),
       })),
-    [trusts.data, trusts.loading, values.pin_code, lookupPin, lookupLoading, lookupError, locations, setValue],
+    [trusts.data, trusts.loading, values.pin_code, lookupPin, lookupLoading, locations, partialPin, resultQuery, searchQuery, setValue],
   );
 
   // Show the server time "08:30:00" as "08:30" in the time inputs.
@@ -183,7 +200,7 @@ function SchoolForm({ school }: { school: School | null }) {
             <CardBody>
               {section.title === 'Location' && (
                 <div className="mb-4 grid gap-x-4 sm:grid-cols-2">
-                  <FormField label="PIN code" required error={form.errors.pin_code} hint={lookupLoading ? 'Looking up localities…' : lookupPin === values.pin_code && locations.length ? `${locations.length} localities found.` : 'Enter a six-digit PIN code.'}>
+                  <FormField label="PIN code" required error={form.errors.pin_code} hint={lookupLoading ? 'Looking up localities…' : lookupPin === values.pin_code && locations.length ? `${locations.length} localities found.` : 'Type at least 2 digits to find localities.'}>
                     <Input value={values.pin_code ?? ''} onChange={(event) => changePincode(event.target.value)} inputMode="numeric" maxLength={6} autoComplete="off" placeholder="Enter PIN code" />
                   </FormField>
                 </div>
