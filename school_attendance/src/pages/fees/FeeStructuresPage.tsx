@@ -37,7 +37,7 @@ function Structures({ schoolId }: { schoolId: number }) {
         <>
           <FeesTabs />
           <Alert tone="info" className="mb-4">
-            The server calculates the total including Bus. Unassigned structures can be recalculated; create a new structure to revise fees already assigned to students.
+            The server calculates the total including Bus. Fees are applied automatically. Once student fee records exist, fee amounts are protected; revisions require an audited correction.
           </Alert>
         </>
       }

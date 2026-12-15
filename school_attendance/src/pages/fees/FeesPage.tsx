@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CircleAlert, Download, IndianRupee, Plus, Receipt, Users, Wallet } from 'lucide-react';
+import { CircleAlert, Download, IndianRupee, Receipt, Users, Wallet } from 'lucide-react';
 import { PAYMENT_METHODS, amount, feesApi, type ClassFeeRow, type FeeInstallment, type FeeRecord, type FeeStructure } from '@/api/fees';
 import { Button, Card, CardBody, Combobox, EmptyState, ErrorState, FormField, Modal, PageHeader, PageLoader, useToast } from '@/components/ui';
 import { DataTable, Pagination, SearchInput, TableCard, useClientTable, type Column } from '@/components/data';
@@ -17,7 +17,6 @@ import { FeeStatusBadge, FeesTabs } from './FeeBits';
 import { useYearIds } from './useYearIds';
 import { FeeRecordDetails } from './FeeRecordDetails';
 import { MyFees } from './MyFees';
-import { BulkFeeDialog } from './BulkFeeDialog';
 import { classFeeSummary, paymentError, structureLabel, sumAmounts } from './feeUtils';
 
 export function FeesPage() {
@@ -37,9 +36,7 @@ function ClassFees({ schoolId }: { schoolId: number }) {
   const toast = useToast();
   const { can } = usePermissions();
   const { school } = useSchool();
-  const canAssign = can('feeStucture/fee-record/create/');
-  const canBulkAssign = can('feeStucture/fee-record/bulk-assign/');
-  const [bulkOpen, setBulkOpen] = useState(false);
+  const canAutoSync = can('feeStucture/fee-record/auto-sync/');
   const canPay = can('feeStucture/installment/create/');
   const canEditPayment = can('feeStucture/installment/update/');
   const years = useYearIds(schoolId);
@@ -51,14 +48,17 @@ function ClassFees({ schoolId }: { schoolId: number }) {
   const room = classrooms.find(Number(classId) || null);
 
   const structures = useAsync(() => feesApi.structures(schoolId), [schoolId]);
-  const data = useAsync(async () => (room && yearId ? feesApi.classFees(schoolId, room.standard, room.division, yearId) : null), [schoolId, room?.id, yearId]);
+  const data = useAsync(async () => {
+    if (!room || !yearId) return null;
+    if (canAutoSync) await feesApi.autoSync(schoolId, room.id, yearId);
+    return feesApi.classFees(schoolId, room.standard, room.division, yearId);
+  }, [schoolId, room?.id, yearId, canAutoSync]);
   const byStructure = useMemo(() => new Map((structures.data ?? []).map((s) => [s.id, s])), [structures.data]);
   const available: FeeStructure[] = (structures.data ?? []).filter((s) => s.year === yearId && room && s.standard === room.standard);
   const rows = useMemo(() => (data.data ?? []).slice().sort((a, b) => String(a.student.roll_number).localeCompare(String(b.student.roll_number), 'en', { numeric: true })), [data.data]);
   const table = useClientTable(rows, (r) => `${fullName(r.student)} ${r.student.roll_number ?? ''}`, 25);
   const summary = classFeeSummary(rows);
 
-  const [assigning, setAssigning] = useState<ClassFeeRow | null>(null);
   const [paying, setPaying] = useState<{ row: ClassFeeRow; record: FeeRecord } | null>(null);
   const [viewing, setViewing] = useState<ClassFeeRow | null>(null);
   const [editing, setEditing] = useState<{ record: FeeRecord; payment: FeeInstallment } | null>(null);
@@ -73,14 +73,13 @@ function ClassFees({ schoolId }: { schoolId: number }) {
   }, [rows]);
   const titleOf = (rec: FeeRecord) => structureLabel(byStructure.get(rec.fee_structure), years.nameOf(rec.Year));
   const totalOf = (rec: FeeRecord) => byStructure.get(rec.fee_structure)?.Total_amount ?? null;
-  const unassigned = (r: ClassFeeRow) => available.filter((s) => !r.fee_records.some((f) => f.fee_structure === s.id));
 
   const csv = () => {
     const head = ['Roll', 'Student', 'Fee', 'Total', 'Paid', 'Pending', 'Status'];
     const lines = rows.flatMap((r) =>
       r.fee_records.length
         ? r.fee_records.map((f) => [r.student.roll_number ?? '', fullName(r.student), titleOf(f), amount(totalOf(f)), amount(f.paying_amount), amount(f.pending_fee), f.status])
-        : [[r.student.roll_number ?? '', fullName(r.student), 'Not assigned', '', '', '', '']],
+        : [[r.student.roll_number ?? '', fullName(r.student), 'No fee record', '', '', '', '']],
     );
     const esc = (v: unknown) => `"${String(v).replace(/"/g, '""')}"`;
     downloadText(`fees_${room?.standard}-${room?.division}_${yearName}.csv`, [head, ...lines].map((l) => l.map(esc).join(',')).join('\n'));
@@ -105,6 +104,7 @@ function ClassFees({ schoolId }: { schoolId: number }) {
       render: (r) => (r.fee_records.length ? r.fee_records.map((f) => titleOf(f)).join(', ') : <span className="text-slate-400">Not assigned</span>),
       hideOnMobile: true,
     },
+    { key: 'total', header: 'Total fee', align: 'right', render: (r) => r.fee_records.length ? formatCurrency(sumAmounts(r.fee_records.map((f) => totalOf(f)))) : '-' },
     { key: 'paid', header: 'Paid', align: 'right', render: (r) => (r.fee_records.length ? formatCurrency(sumAmounts(r.fee_records.map((f) => f.paying_amount))) : '-') },
     { key: 'pending', header: 'Pending', align: 'right', render: (r) => (r.fee_records.length ? formatCurrency(sumAmounts(r.fee_records.map((f) => f.pending_fee))) : '-') },
     {
@@ -118,12 +118,9 @@ function ClassFees({ schoolId }: { schoolId: number }) {
     <>
       <PageHeader
         title="Student fees"
-        description="Assign fee structures, record payments made at the office or online, and print receipts."
+        description="Fees are applied automatically from the class fee structure. Record payments and print receipts."
         actions={
           <div className="flex flex-wrap gap-2">
-            {canBulkAssign && room && yearId && !data.loading && !data.error && available.length > 0 && rows.some((r) => r.student.is_active && unassigned(r).length > 0) && (
-              <Button leftIcon={<Users className="h-4 w-4" />} onClick={() => setBulkOpen(true)}>Bulk Assign</Button>
-            )}
             {rows.length > 0 && <Button variant="outline" leftIcon={<Download className="h-4 w-4" />} onClick={csv}>Download CSV</Button>}
           </div>
         }
@@ -167,8 +164,9 @@ function ClassFees({ schoolId }: { schoolId: number }) {
             ]}
           />
           {available.length === 0 && !structures.loading && (
-            <p className="mb-3 text-sm text-amber-700">No fee structure for standard {room.standard} in {yearName}. Add one under Fee structures to assign fees.</p>
+            <p className="mb-3 text-sm text-amber-700">No fee structure for standard {room.standard} in {yearName}. Create one under Fee structures to apply fees automatically.</p>
           )}
+          {available.length > 1 && <p className="mb-3 text-sm text-amber-700">Multiple fee structures exist for this standard and year. Automatic fee creation is paused to prevent duplicate billing.</p>}
           <TableCard
             toolbar={<SearchInput value={table.search} onChange={table.setSearch} placeholder="Search student or roll number" className="w-full sm:w-72" />}
             footer={<Pagination meta={table.meta} onPageChange={table.setPage} onPageSizeChange={table.setPageSize} />}
@@ -188,11 +186,6 @@ function ClassFees({ schoolId }: { schoolId: number }) {
                         Pay
                       </Button>
                     )}
-                    {canAssign && r.student.is_active && unassigned(r).length > 0 && (
-                      <Button size="sm" variant="outline" leftIcon={<Plus className="h-4 w-4" />} onClick={() => setAssigning(r)}>
-                        Assign
-                      </Button>
-                    )}
                     <Button size="sm" variant="ghost" onClick={() => setViewing(r)}>
                       Details
                     </Button>
@@ -209,7 +202,7 @@ function ClassFees({ schoolId }: { schoolId: number }) {
         {viewingRow && (
           <div className="space-y-4">
             {viewingRow.fee_records.length === 0 ? (
-              <EmptyState title="No fee assigned" description={canAssign && available.length ? 'Use Assign to add a fee structure.' : undefined} />
+              <EmptyState title="No fee record" description="Fees are applied automatically when an eligible class fee structure exists." />
             ) : (
               viewingRow.fee_records.map((f) => (
                 <div key={f.id} className="space-y-2">
@@ -232,41 +225,6 @@ function ClassFees({ schoolId }: { schoolId: number }) {
           </div>
         )}
       </Modal>
-
-      {bulkOpen && room && yearId && (
-        <BulkFeeDialog key={`${schoolId}-${room.id}-${yearId}`} schoolId={schoolId} classroomId={room.id} yearId={yearId}
-          classLabel={`${room.standard} - ${room.division} · ${yearName}`} rows={rows} structures={available}
-          onClose={() => setBulkOpen(false)} onAssigned={() => { setBulkOpen(false); data.reload(); }} />
-      )}
-
-      {/* Assign a fee structure */}
-      <EntityFormModal
-        open={assigning !== null}
-        title="Assign fee"
-        description={assigning ? fullName(assigning.student) : undefined}
-        submitLabel="Assign"
-        size="md"
-        initialValues={{ fee_structure: assigning && unassigned(assigning)[0] ? String(unassigned(assigning)[0].id) : '', remark: '' }}
-        fields={[
-          {
-            name: 'fee_structure',
-            label: 'Fee structure',
-            type: 'select',
-            required: true,
-            wide: true,
-            options: (assigning ? unassigned(assigning) : []).map((s) => ({ value: String(s.id), label: `${structureLabel(s, yearName)} · ${formatCurrency(s.Total_amount)}` })),
-          },
-          { name: 'remark', label: 'Remark', wide: true, maxLength: 200 },
-        ]}
-        onClose={() => setAssigning(null)}
-        onSubmit={async (v) => {
-          if (!assigning || !yearId) return;
-          await feesApi.assign({ school: schoolId, student: assigning.student.id, fee_structure: Number(v.fee_structure), Year: yearId, ...(v.remark.trim() ? { remark: v.remark.trim() } : {}) });
-          toast.success('Fee assigned');
-          setAssigning(null);
-          data.reload();
-        }}
-      />
 
       {/* Record a payment */}
       <EntityFormModal
