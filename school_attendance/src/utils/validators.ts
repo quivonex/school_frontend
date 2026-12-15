@@ -90,3 +90,22 @@ export const url: Validator = (value) => {
 
 export const decimal: Validator = (value) =>
   !value.trim() || /^-?\d+(\.\d+)?$/.test(value.trim()) ? null : 'Enter a number.';
+
+
+// Shared optional-field checks. Combine with required() where needed.
+export const personName: Validator = pattern(/^(?=.*\p{L})[\p{L}\p{M} .'\u2019-]+$/u, 'Enter a valid name using letters.');
+export const mobileNumber: Validator = pattern(/^[0-9]{10}$/, 'Mobile number must be exactly 10 digits.');
+export const aadhaarNumber: Validator = pattern(/^[0-9]{12}$/, 'Aadhaar number must be exactly 12 digits.');
+export const panNumber: Validator = pattern(/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'Enter a valid PAN format.');
+export const pinCode: Validator = pattern(/^[1-9][0-9]{5}$/, 'Enter a valid 6-digit PIN code.');
+export const alphanumeric: Validator = pattern(/^[A-Za-z0-9]+$/, 'Use letters and numbers only.');
+export const digitsOnly: Validator = pattern(/^[0-9]+$/, 'Use digits only.');
+export const ifscCode: Validator = pattern(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'Enter a valid IFSC format.');
+export const nonnegativeAmount: Validator = pattern(/^[0-9]+(\.[0-9]+)?$/, 'Enter a non-negative amount.');
+export const birthDate: Validator = (value) => {
+  if (!value) return null;
+  const now = new Date();
+  const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+  return value > today ? 'Date of birth cannot be in the future.' : null;
+};
+export const limitDigits = (value: string, max: number): string => value.replace(/[^0-9]/g, '').slice(0, max);
