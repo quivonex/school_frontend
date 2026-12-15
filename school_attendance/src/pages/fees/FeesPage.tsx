@@ -36,7 +36,6 @@ function ClassFees({ schoolId }: { schoolId: number }) {
   const toast = useToast();
   const { can } = usePermissions();
   const { school } = useSchool();
-  const canAutoSync = can('feeStucture/fee-record/auto-sync/');
   const canPay = can('feeStucture/installment/create/');
   const canEditPayment = can('feeStucture/installment/update/');
   const years = useYearIds(schoolId);
@@ -50,9 +49,8 @@ function ClassFees({ schoolId }: { schoolId: number }) {
   const structures = useAsync(() => feesApi.structures(schoolId), [schoolId]);
   const data = useAsync(async () => {
     if (!room || !yearId) return null;
-    if (canAutoSync) await feesApi.autoSync(schoolId, room.id, yearId);
     return feesApi.classFees(schoolId, room.standard, room.division, yearId);
-  }, [schoolId, room?.id, yearId, canAutoSync]);
+  }, [schoolId, room?.id, yearId]);
   const byStructure = useMemo(() => new Map((structures.data ?? []).map((s) => [s.id, s])), [structures.data]);
   const available: FeeStructure[] = (structures.data ?? []).filter((s) => s.year === yearId && room && s.standard === room.standard);
   const rows = useMemo(() => (data.data ?? []).slice().sort((a, b) => String(a.student.roll_number).localeCompare(String(b.student.roll_number), 'en', { numeric: true })), [data.data]);
