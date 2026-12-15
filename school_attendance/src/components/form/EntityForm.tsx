@@ -7,7 +7,7 @@ import { Input, PasswordInput } from '../ui/Input';
 import { Select, type SelectOption } from '../ui/Select';
 import { Textarea } from '../ui/Textarea';
 import { cn } from '@/utils/cn';
-import { matches, required as requiredRule, type Validator } from '@/utils/validators';
+import { matches, required as requiredRule, personName, mobileNumber, aadhaarNumber, panNumber, pinCode, ifscCode, email, birthDate, limitDigits, type Validator } from '@/utils/validators';
 import type { Rules } from './useForm';
 
 export type FieldType =
@@ -63,6 +63,23 @@ export interface FieldDef {
 /** A fixed field list, or one built from the current values (dependent dropdowns). */
 export type FieldsInput = FieldDef[] | ((values: Record<string, string>, setValue: (name: string, value: string) => void) => FieldDef[]);
 
+
+/** Apply format rules only to known field names, not arbitrary text or identifiers. */
+function fieldFormat(field: FieldDef): { validator: Validator; max?: number; mode?: 'numeric' | 'text'; clean?: (value: string) => string } | undefined {
+  if (field.type && !['text', 'email', 'number', 'date'].includes(field.type)) return;
+  const name = field.name.toLowerCase();
+  const digits = (validator: Validator, max: number) => ({ validator, max, mode: 'numeric' as const, clean: (value: string) => limitDigits(value, max) });
+  if (/^(mobile|mobile_number|phone|phone_no|contact_number|parent_mobile|guardian_mobile|alternate_contact|alternate_contact_number)$/.test(name)) return digits(mobileNumber, 10);
+  if (/^(aadhar_card_number|aadhaar_card_number|aadhar_no|aadhaar_no|aadhaar_number|aadhar_number|parent_aadhar)$/.test(name)) return digits(aadhaarNumber, 12);
+  if (/^(pin_code|pincode|postal_code)$/.test(name)) return digits(pinCode, 6);
+  if (/^(pan_number|pan_no)$/.test(name)) return { validator: panNumber, max: 10, mode: 'text', clean: value => value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) };
+  if (/^(ifsc|ifsc_code)$/.test(name)) return { validator: ifscCode, max: 11, mode: 'text', clean: value => value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11) };
+  if (/^(first_name|middle_name|middel_name|last_name|full_name|parent_full_name|guardian_full_name|mother_full_name|principle_name|principal_name|trustee_name|driver_name)$/.test(name)) return { validator: personName, clean: value => value.replace(/[^\p{L}\p{M} .'\u2019-]/gu, '') };
+  if (field.type === 'email' || /^(email|email_id|parent_email|contact_email)$/.test(name)) return { validator: email };
+  if (/^(date_of_birth|dob)$/.test(name)) return { validator: birthDate };
+  return undefined;
+}
+
 /** Validation rules from field definitions (required + extra validators; checkboxes never required). */
 export function rulesFrom(fields: FieldDef[]): Rules<Record<string, string>> {
   const rules: Rules<Record<string, string>> = {};
@@ -70,6 +87,8 @@ export function rulesFrom(fields: FieldDef[]): Rules<Record<string, string>> {
     const list: Validator[] = [];
     if (field.hidden || field.type === 'file') continue;
     if (field.required && field.type !== 'checkbox') list.push(requiredRule(field.label));
+    const format = fieldFormat(field);
+    if (format) list.push(format.validator);
     if (field.validators) list.push(...field.validators);
     const other = field.sameAs;
     const check = field.check;
@@ -100,13 +119,16 @@ interface FieldsProps {
 /** Renders field definitions in a responsive grid (two columns on desktop, one on mobile). */
 export function EntityFields({ fields, values, errors, setValue, columns = 2, files, setFile, fileUrls, onFileError }: FieldsProps) {
   const change = (field: FieldDef, value: string) => {
-    setValue(field.name, field.upper ? value.toUpperCase() : value);
-    field.onValueChange?.(value);
+    const cleaned = fieldFormat(field)?.clean?.(value) ?? value;
+    const next = field.upper ? cleaned.toUpperCase() : cleaned;
+    setValue(field.name, next);
+    field.onValueChange?.(next);
   };
 
   return (
     <div className={cn('grid gap-x-4 gap-y-3.5', columns === 2 && 'sm:grid-cols-2')}>
       {fields.filter((field) => !field.hidden).map((field) => {
+        const format = fieldFormat(field);
         const value = values[field.name] ?? '';
         const error = errors[field.name];
         const span = field.wide || field.type === 'textarea' ? 'sm:col-span-2' : undefined;
@@ -175,12 +197,12 @@ export function EntityFields({ fields, values, errors, setValue, columns = 2, fi
         } else {
           control = (
             <Input
-              type={field.type ?? 'text'}
+              type={format?.mode === 'numeric' ? 'text' : field.type ?? 'text'}
               value={value}
               onChange={(e) => change(field, e.target.value)}
               placeholder={field.placeholder}
-              maxLength={field.maxLength}
-              inputMode={field.inputMode}
+              maxLength={format?.max ?? field.maxLength}
+              inputMode={format?.mode ?? field.inputMode}
               disabled={field.disabled}
               step={field.type === 'number' ? 'any' : undefined}
             />
