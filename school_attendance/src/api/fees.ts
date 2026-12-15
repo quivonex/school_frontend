@@ -119,9 +119,6 @@ export const feesApi = {
   bulkAssign: (payload: { school: number; classroom_id: number; Year: number; fee_structure: number; assign_all?: boolean; student_ids?: number[]; remark?: string }) =>
     api.post<{ assigned_count: number; skipped_count: number; total_students: number; assigned_student_ids: number[]; skipped_student_ids: number[] }>('feeStucture/fee-record/bulk-assign/', payload),
 
-  autoSync: (school: number, classroom_id: number, Year: number) =>
-    api.post<{ created_count: number; ambiguous: boolean }>('feeStucture/fee-record/auto-sync/', { school, classroom_id, Year }),
-
   // ---- Payments (installments) ------------------------------------------------------------
   /** Record a payment; the backend recalculates paid / pending / status of the fee record. */
   pay: (payload: { school: number; fee_record: number; amount_paid: string; paid_on: string; paid_via: string; transaction_id?: string; remark?: string }) =>
