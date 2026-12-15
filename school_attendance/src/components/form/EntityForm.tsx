@@ -7,7 +7,7 @@ import { Input, PasswordInput } from '../ui/Input';
 import { Select, type SelectOption } from '../ui/Select';
 import { Textarea } from '../ui/Textarea';
 import { cn } from '@/utils/cn';
-import { matches, required as requiredRule, personName, mobileNumber, aadhaarNumber, panNumber, pinCode, ifscCode, email, birthDate, limitDigits, type Validator } from '@/utils/validators';
+import { matches, required as requiredRule, personName, mobileNumber, aadhaarNumber, panNumber, pinCode, ifscCode, email, birthDate, limitDigits, pattern, maxLength, wholeNumber, nonnegativeAmount, academicYear, decimal, type Validator } from '@/utils/validators';
 import type { Rules } from './useForm';
 
 export type FieldType =
@@ -65,7 +65,7 @@ export type FieldsInput = FieldDef[] | ((values: Record<string, string>, setValu
 
 
 /** Apply format rules only to known field names, not arbitrary text or identifiers. */
-function fieldFormat(field: FieldDef): { validator: Validator; max?: number; mode?: 'numeric' | 'text'; clean?: (value: string) => string } | undefined {
+function fieldFormat(field: FieldDef): { validator: Validator; max?: number; mode?: 'numeric' | 'text' | 'decimal'; clean?: (value: string) => string } | undefined {
   if (field.type && !['text', 'email', 'number', 'date'].includes(field.type)) return;
   const name = field.name.toLowerCase();
   const digits = (validator: Validator, max: number) => ({ validator, max, mode: 'numeric' as const, clean: (value: string) => limitDigits(value, max) });
@@ -77,6 +77,20 @@ function fieldFormat(field: FieldDef): { validator: Validator; max?: number; mod
   if (/^(first_name|middle_name|middel_name|last_name|full_name|parent_full_name|guardian_full_name|mother_full_name|principle_name|principal_name|trustee_name|driver_name)$/.test(name)) return { validator: personName, clean: value => value.replace(/[^\p{L}\p{M} .'\u2019-]/gu, '') };
   if (field.type === 'email' || /^(email|email_id|parent_email|contact_email)$/.test(name)) return { validator: email };
   if (/^(date_of_birth|dob)$/.test(name)) return { validator: birthDate };
+  if (/^(affiliation_number)$/.test(name)) return digits(pattern(/^[0-9]{11}$/, 'Enter exactly 11 digits.'), 11);
+  if (/^(school_index_number)$/.test(name)) return digits(pattern(/^[0-9]{7}$/, 'Enter exactly 7 digits.'), 7);
+  if (/^(uan_number|appar_id|apaar_id)$/.test(name)) return digits(pattern(/^[0-9]{12}$/, 'Enter exactly 12 digits.'), 12);
+  if (/^(pen_no|pen_number)$/.test(name)) return digits(pattern(/^[0-9]{11}$/, 'Enter exactly 11 digits.'), 11);
+  if (/^(register_number|register_no)$/.test(name)) return { validator: pattern(/^[A-Z0-9]+$/, 'Use letters and numbers only.'), clean: value => value.toUpperCase().replace(/[^A-Z0-9]/g, '') };
+  if (/^(registration_number|license_number|licence_number|pf_number|transaction_id|bus_number|vehicle_number)$/.test(name)) return { validator: pattern(/^[A-Za-z0-9][A-Za-z0-9 /._-]*$/, 'Enter a valid identifier.') };
+  if (/^(school_establish_year|establishment_year)$/.test(name)) return digits(value => !value || (/^[0-9]{4}$/.test(value) && Number(value) >= 1000 && Number(value) <= new Date().getFullYear()) ? null : 'Enter a valid establishment year.', 4);
+  if (name === 'year_range') return { validator: value => !value ? null : academicYear(value) };
+  if (/^(latitude|longitude)$/.test(name)) return { validator: value => !value || (decimal(value) === null && Math.abs(Number(value)) <= (name === 'latitude' ? 90 : 180)) ? null : 'Coordinate is out of range.' };
+  if (/^(telephone_number|landline)$/.test(name)) return { validator: pattern(/^[0-9+() -]{6,15}$/, 'Enter a valid telephone number.'), max: 15 };
+  if (/^(capacity|total_marks|age|esic_number|bank_account_number|account_number)$/.test(name) && field.inputMode !== 'decimal' && name !== 'total_marks') return { validator: wholeNumber, mode: 'numeric', clean: value => value.replace(/[^0-9]/g, '') };
+  if (/^(amount|amount_paid|fee_amount|salary|basic_salary|quantity|quantity_used|total_marks|marks_obtained|obtained_marks|qualifying_marks|scholarship_amount|donation|exam_fee|tution|shoes|books|bus|notebook|uniform)$/.test(name)) return { validator: nonnegativeAmount };
+  if (field.inputMode === 'numeric') return { validator: wholeNumber, mode: 'numeric', clean: value => value.replace(/[^0-9]/g, '') };
+  if (field.type === 'number' || field.inputMode === 'decimal') return { validator: decimal };
   return undefined;
 }
 
@@ -85,10 +99,11 @@ export function rulesFrom(fields: FieldDef[]): Rules<Record<string, string>> {
   const rules: Rules<Record<string, string>> = {};
   for (const field of fields) {
     const list: Validator[] = [];
-    if (field.hidden || field.type === 'file') continue;
+    if (field.hidden || field.disabled || field.type === 'file') continue;
     if (field.required && field.type !== 'checkbox') list.push(requiredRule(field.label));
     const format = fieldFormat(field);
     if (format) list.push(format.validator);
+    if (field.maxLength !== undefined) list.push(maxLength(field.maxLength));
     if (field.validators) list.push(...field.validators);
     const other = field.sameAs;
     const check = field.check;
@@ -201,7 +216,7 @@ export function EntityFields({ fields, values, errors, setValue, columns = 2, fi
               value={value}
               onChange={(e) => change(field, e.target.value)}
               placeholder={field.placeholder}
-              maxLength={format?.max ?? field.maxLength}
+              maxLength={Math.min(format?.max ?? Infinity, field.maxLength ?? Infinity) === Infinity ? undefined : Math.min(format?.max ?? Infinity, field.maxLength ?? Infinity)}
               inputMode={format?.mode ?? field.inputMode}
               disabled={field.disabled}
               step={field.type === 'number' ? 'any' : undefined}
