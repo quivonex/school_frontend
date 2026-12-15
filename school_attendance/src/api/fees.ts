@@ -68,6 +68,7 @@ export interface FeeRecord {
   school: number | null;
   paying_amount: string | null;
   pending_fee: string;
+  excess_amount?: string;
   transaction_id: string | null;
   status: 'complete' | 'incomplete';
   remark: string | null;
