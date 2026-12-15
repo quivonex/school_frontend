@@ -37,7 +37,7 @@ function Structures({ schoolId }: { schoolId: number }) {
         <>
           <FeesTabs />
           <Alert tone="info" className="mb-4">
-            The server calculates the total including Bus. Fees are applied automatically. Once student fee records exist, fee amounts are protected; revisions require an audited correction.
+            The server calculates the total including Bus. Fees are applied automatically. Fee revisions recalculate pending balances and preserve existing payments. Excess payments are shown separately.
           </Alert>
         </>
       }
