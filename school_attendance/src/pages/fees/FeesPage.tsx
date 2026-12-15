@@ -104,6 +104,7 @@ function ClassFees({ schoolId }: { schoolId: number }) {
     },
     { key: 'total', header: 'Total fee', align: 'right', render: (r) => r.fee_records.length ? formatCurrency(sumAmounts(r.fee_records.map((f) => totalOf(f)))) : '-' },
     { key: 'paid', header: 'Paid', align: 'right', render: (r) => (r.fee_records.length ? formatCurrency(sumAmounts(r.fee_records.map((f) => f.paying_amount))) : '-') },
+    { key: 'excess', header: 'Excess', align: 'right', render: (r) => r.fee_records.length ? formatCurrency(sumAmounts(r.fee_records.map((f) => f.excess_amount ?? '0'))) : '-' },
     { key: 'pending', header: 'Pending', align: 'right', render: (r) => (r.fee_records.length ? formatCurrency(sumAmounts(r.fee_records.map((f) => f.pending_fee))) : '-') },
     {
       key: 'status',
