@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { FileUp, Paperclip, X } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { Button } from './Button';
@@ -20,6 +20,7 @@ interface FileInputProps {
 
 export function FileInput({ value, onChange, currentUrl, accept, maxSizeMb = 5, onError, id, invalid, disabled, ...aria }: FileInputProps) {
   const input = useRef<HTMLInputElement>(null);
+  const [fileError, setFileError] = useState('');
   const currentName = currentUrl ? decodeURIComponent(currentUrl.split('?')[0].split('/').pop() ?? '') : null;
 
   return (
@@ -40,13 +41,28 @@ export function FileInput({ value, onChange, currentUrl, accept, maxSizeMb = 5, 
         onChange={(e) => {
           const file = e.target.files?.[0] ?? null;
           e.target.value = '';
+          setFileError('');
+          if (file && accept) {
+            const allowed = accept.toLowerCase().split(',').map(item => item.trim()).filter(Boolean);
+            const filename = file.name.toLowerCase();
+            const mime = file.type.toLowerCase();
+            const matches = allowed.some(item => item.startsWith('.') ? filename.endsWith(item) : item.endsWith('/*') ? mime.startsWith(item.slice(0, -1)) : mime === item);
+            if (allowed.length && !matches) {
+              const message = 'Choose a file of an allowed type.';
+              setFileError(message);
+              onError?.(message);
+              return;
+            }
+          }
           if (file && file.size > maxSizeMb * 1024 * 1024) {
+            setFileError(`The file is larger than ${maxSizeMb} MB.`);
             onError?.(`The file is larger than ${maxSizeMb} MB.`);
             return;
           }
           onChange(file);
         }}
       />
+      {fileError && <span role="alert" className="w-full text-xs text-red-600">{fileError}</span>}
       <Button size="sm" variant="outline" disabled={disabled} leftIcon={<FileUp className="h-4 w-4" />} onClick={() => input.current?.click()}>
         {value || currentUrl ? 'Replace' : 'Choose file'}
       </Button>
